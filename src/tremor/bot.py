@@ -33,7 +33,7 @@ log = logging.getLogger("tremor.bot")
 
 HISTORY_URL = "https://api.p2pquake.net/v2/history"
 # Set this to your deployed dashboard URL (see web/index.html).
-DASHBOARD_URL = "https://your-tremor-dashboard.example"
+DASHBOARD_URL = "https://tremor-bah.pages.dev/"
 
 
 class Tremor(discord.Client):
