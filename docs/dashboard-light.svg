@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" font-family="'Segoe UI',system-ui,-apple-system,sans-serif">
+<rect width="1200" height="780" fill="#eef1f6"/>
+<rect x="0" y="60" width="800" height="720" fill="#e2e8f1"/>
+<line x1="80" y1="60" x2="80" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="170" y1="60" x2="170" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="260" y1="60" x2="260" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="350" y1="60" x2="350" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="440" y1="60" x2="440" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="530" y1="60" x2="530" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="620" y1="60" x2="620" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="710" y1="60" x2="710" y2="780" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="120" x2="800" y2="120" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="210" x2="800" y2="210" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="300" x2="800" y2="300" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="390" x2="800" y2="390" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="480" x2="800" y2="480" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="570" x2="800" y2="570" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="660" x2="800" y2="660" stroke="#d3dbe6" stroke-width="1"/>
+<line x1="0" y1="750" x2="800" y2="750" stroke="#d3dbe6" stroke-width="1"/>
+<path d="M300 120 Q360 240 330 360 Q300 470 380 600 Q430 690 470 740" fill="none" stroke="#d6dbe3" stroke-width="2.5" opacity="0.7"/>
+<path d="M430 150 Q470 250 450 340" fill="none" stroke="#d6dbe3" stroke-width="2" opacity="0.5"/>
+<text x="120" y="752" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="12" fill="#8b949e" opacity="0.8" letter-spacing="3">SEA OF JAPAN</text>
+<text x="600" y="200" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="12" fill="#8b949e" opacity="0.8" letter-spacing="3">PACIFIC</text>
+<circle cx="330" cy="300" r="39.0" fill="#c026d3" opacity="0.14"/><circle cx="330" cy="300" r="24.0" fill="#c026d3" opacity="0.30"/><circle cx="330" cy="300" r="15.0" fill="#c026d3"/><circle cx="330" cy="300" r="5.1" fill="#ffffff" opacity="0.9"/><circle cx="330" cy="300" r="51.0" fill="none" stroke="#c026d3" stroke-width="2" opacity="0.5"/><circle cx="330" cy="300" r="81.0" fill="none" stroke="#c026d3" stroke-width="1.5" opacity="0.22"/>
+<circle cx="300" cy="250" r="26.0" fill="#f97316" opacity="0.14"/><circle cx="300" cy="250" r="16.0" fill="#f97316" opacity="0.30"/><circle cx="300" cy="250" r="10.0" fill="#f97316"/><circle cx="300" cy="250" r="3.4" fill="#ffffff" opacity="0.9"/>
+<circle cx="470" cy="560" r="31.2" fill="#dc2626" opacity="0.14"/><circle cx="470" cy="560" r="19.2" fill="#dc2626" opacity="0.30"/><circle cx="470" cy="560" r="12.0" fill="#dc2626"/><circle cx="470" cy="560" r="4.1" fill="#ffffff" opacity="0.9"/>
+<circle cx="430" cy="300" r="23.4" fill="#ef4444" opacity="0.14"/><circle cx="430" cy="300" r="14.4" fill="#ef4444" opacity="0.30"/><circle cx="430" cy="300" r="9.0" fill="#ef4444"/><circle cx="430" cy="300" r="3.1" fill="#ffffff" opacity="0.9"/>
+<circle cx="360" cy="520" r="20.8" fill="#fb923c" opacity="0.14"/><circle cx="360" cy="520" r="12.8" fill="#fb923c" opacity="0.30"/><circle cx="360" cy="520" r="8.0" fill="#fb923c"/><circle cx="360" cy="520" r="2.7" fill="#ffffff" opacity="0.9"/>
+<circle cx="250" cy="200" r="15.6" fill="#a3e635" opacity="0.14"/><circle cx="250" cy="200" r="9.6" fill="#a3e635" opacity="0.30"/><circle cx="250" cy="200" r="6.0" fill="#a3e635"/><circle cx="250" cy="200" r="2.0" fill="#ffffff" opacity="0.9"/>
+<circle cx="520" cy="400" r="18.2" fill="#facc15" opacity="0.14"/><circle cx="520" cy="400" r="11.2" fill="#facc15" opacity="0.30"/><circle cx="520" cy="400" r="7.0" fill="#facc15"/><circle cx="520" cy="400" r="2.4" fill="#ffffff" opacity="0.9"/>
+<circle cx="600" cy="470" r="15.6" fill="#4ade80" opacity="0.14"/><circle cx="600" cy="470" r="9.6" fill="#4ade80" opacity="0.30"/><circle cx="600" cy="470" r="6.0" fill="#4ade80"/><circle cx="600" cy="470" r="2.0" fill="#ffffff" opacity="0.9"/>
+<circle cx="410" cy="430" r="13.0" fill="#6ee7ff" opacity="0.14"/><circle cx="410" cy="430" r="8.0" fill="#6ee7ff" opacity="0.30"/><circle cx="410" cy="430" r="5.0" fill="#6ee7ff"/><circle cx="410" cy="430" r="1.7" fill="#ffffff" opacity="0.9"/>
+<g><rect x="352" y="252" width="228" height="52" rx="9" fill="#ffffff" stroke="#d6dbe3"/><text x="366" y="276" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="15" font-weight="700" fill="#c026d3">M 7.6</text><text x="366" y="294" font-size="12" fill="#57606a">Off the Noto Peninsula · Shindo 7</text></g>
+<rect x="650" y="756" width="150" height="24" fill="#ffffff" opacity="0.85"/>
+<text x="658" y="772" font-size="10" fill="#57606a">© OpenStreetMap © CARTO</text>
+<rect x="16" y="76" width="30" height="58" rx="6" fill="#ffffff" stroke="#d6dbe3"/>
+<text x="31" y="98" font-size="18" fill="#161b22" text-anchor="middle">+</text>
+<text x="31" y="124" font-size="18" fill="#161b22" text-anchor="middle">−</text>
+<rect x="800" y="60" width="400" height="720" fill="#ffffff"/>
+<line x1="800" y1="60" x2="800" y2="780" stroke="#d6dbe3"/>
+<rect x="800" y="60" width="400" height="44" fill="#a855f7" opacity="0.14"/>
+<circle cx="822" cy="82" r="5" fill="#a855f7"/>
+<text x="838" y="87" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="12.5" fill="#161b22">Tsunami advisory in effect (Warning)</text>
+<text x="820" y="138" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" letter-spacing="3" fill="#57606a">LATEST EVENT</text>
+<rect x="820" y="154" width="64" height="64" rx="12" fill="#c026d3" opacity="0.16"/>
+<rect x="820" y="154" width="64" height="64" rx="12" fill="none" stroke="#c026d3" stroke-opacity="0.6"/>
+<text x="852" y="178" text-anchor="middle" font-size="11" fill="#57606a">Shindo</text>
+<text x="852" y="204" text-anchor="middle" font-size="26" font-weight="700" fill="#c026d3">7</text>
+<text x="898" y="172" font-size="19" font-weight="600" fill="#161b22">Noto region, Ishikawa</text>
+<text x="898" y="196" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="9.5" fill="#8b949e" letter-spacing="1.5">MAGNITUDE</text>
+<text x="898" y="212" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="13" fill="#161b22">M 7.6</text>
+<text x="1008" y="196" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="9.5" fill="#8b949e" letter-spacing="1.5">DEPTH</text>
+<text x="1008" y="212" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="13" fill="#161b22">16 km</text>
+<text x="898" y="234" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#57606a">2024/01/01 16:10 · just now</text>
+<text x="820" y="264" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" letter-spacing="3" fill="#57606a">INTENSITY · SHINDO</text>
+<rect x="820" y="278" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="836" cy="293" r="6" fill="#c026d3"/>
+<text x="850" y="298" font-size="12.5" fill="#161b22">Shindo 7</text>
+<rect x="996" y="278" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="1012" cy="293" r="6" fill="#dc2626"/>
+<text x="1026" y="298" font-size="12.5" fill="#161b22">Shindo 6+</text>
+<rect x="820" y="316" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="836" cy="331" r="6" fill="#ef4444"/>
+<text x="850" y="336" font-size="12.5" fill="#161b22">Shindo 6-</text>
+<rect x="996" y="316" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="1012" cy="331" r="6" fill="#f97316"/>
+<text x="1026" y="336" font-size="12.5" fill="#161b22">Shindo 5+</text>
+<rect x="820" y="354" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="836" cy="369" r="6" fill="#fb923c"/>
+<text x="850" y="374" font-size="12.5" fill="#161b22">Shindo 5-</text>
+<rect x="996" y="354" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="1012" cy="369" r="6" fill="#facc15"/>
+<text x="1026" y="374" font-size="12.5" fill="#161b22">Shindo 4</text>
+<rect x="820" y="392" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="836" cy="407" r="6" fill="#a3e635"/>
+<text x="850" y="412" font-size="12.5" fill="#161b22">Shindo 3</text>
+<rect x="996" y="392" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="1012" cy="407" r="6" fill="#4ade80"/>
+<text x="1026" y="412" font-size="12.5" fill="#161b22">Shindo 2</text>
+<rect x="820" y="430" width="168" height="30" rx="8" fill="#f2f5f9" stroke="#d6dbe3"/>
+<circle cx="836" cy="445" r="6" fill="#6ee7ff"/>
+<text x="850" y="450" font-size="12.5" fill="#161b22">Shindo 1</text>
+<text x="820" y="498" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" letter-spacing="3" fill="#57606a">RECENT ACTIVITY</text>
+<rect x="816" y="512" width="368" height="44" rx="9" fill="#f2f5f9"/>
+<rect x="826" y="519" width="30" height="30" rx="8" fill="#c026d3"/>
+<text x="841" y="539" text-anchor="middle" font-size="12" font-weight="700" fill="#08111a">7</text>
+<text x="866" y="532" font-size="13.5" fill="#161b22">Noto region, Ishikawa</text>
+<text x="866" y="548" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#57606a">M 7.6 · 16 km</text>
+<text x="1170" y="532" text-anchor="end" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#8b949e">16:10</text>
+<rect x="816" y="564" width="368" height="44" rx="9" fill="#f2f5f9"/>
+<rect x="826" y="571" width="30" height="30" rx="8" fill="#f97316"/>
+<text x="841" y="591" text-anchor="middle" font-size="12" font-weight="700" fill="#08111a">5+</text>
+<text x="866" y="584" font-size="13.5" fill="#161b22">Off Miyagi</text>
+<text x="866" y="600" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#57606a">M 6.1 · 10 km</text>
+<text x="1170" y="584" text-anchor="end" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#8b949e">13:58</text>
+<rect x="816" y="616" width="368" height="44" rx="9" fill="#f2f5f9"/>
+<rect x="826" y="623" width="30" height="30" rx="8" fill="#facc15"/>
+<text x="841" y="643" text-anchor="middle" font-size="12" font-weight="700" fill="#08111a">4</text>
+<text x="866" y="636" font-size="13.5" fill="#161b22">Hyūganada Sea</text>
+<text x="866" y="652" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#57606a">M 5.3 · 30 km</text>
+<text x="1170" y="636" text-anchor="end" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#8b949e">12:43</text>
+<rect x="816" y="668" width="368" height="44" rx="9" fill="#f2f5f9"/>
+<rect x="826" y="675" width="30" height="30" rx="8" fill="#a3e635"/>
+<text x="841" y="695" text-anchor="middle" font-size="12" font-weight="700" fill="#08111a">3</text>
+<text x="866" y="688" font-size="13.5" fill="#161b22">Off Ibaraki</text>
+<text x="866" y="704" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#57606a">M 4.5 · 40 km</text>
+<text x="1170" y="688" text-anchor="end" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" fill="#8b949e">11:07</text>
+<rect x="0" y="0" width="1200" height="60" fill="#ffffff"/>
+<line x1="0" y1="60" x2="1200" y2="60" stroke="#d6dbe3"/>
+<text x="20" y="38" font-size="23" font-weight="700" letter-spacing="2" fill="#161b22">TREMOR</text>
+<line x1="130" y1="20" x2="130" y2="40" stroke="#d6dbe3"/>
+<text x="144" y="35" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="11" letter-spacing="2" fill="#57606a">JAPAN SEISMIC MONITOR</text>
+<circle cx="840" cy="30" r="4" fill="#22c55e"/>
+<text x="850" y="34" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="10.5" letter-spacing="1" fill="#57606a">LIVE · P2PQUAKE</text>
+<text x="1050" y="28" text-anchor="end" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="18" font-weight="700" fill="#161b22">14:10:22</text>
+<text x="1050" y="42" text-anchor="end" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="9" letter-spacing="2" fill="#57606a">JAPAN STANDARD TIME</text>
+<rect x="1068" y="12" width="52" height="36" rx="10" fill="#f2f5f9" stroke="#d6dbe3"/>
+<text x="1094" y="35" text-anchor="middle" font-family="'JetBrains Mono',ui-monospace,'Cascadia Code',monospace" font-size="12" fill="#161b22">日本語</text>
+<rect x="1128" y="12" width="38" height="36" rx="10" fill="#f2f5f9" stroke="#d6dbe3"/>
+<text x="1147" y="36" text-anchor="middle" font-size="16" fill="#0ea5b7">☀</text>
+</svg>

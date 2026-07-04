@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tremor — Live seismic activity in Japan</title>
+<meta name="description" content="Real-time earthquake and tsunami monitor for Japan, powered by the P2P地震情報 (P2PQuake) API." />
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --font-display:"Space Grotesk", system-ui, sans-serif;
+    --font-body:"Inter", system-ui, sans-serif;
+    --font-mono:"JetBrains Mono", ui-monospace, monospace;
+    --font-jp:"Noto Sans JP", sans-serif;
+
+    /* shindo spectrum — the identity of the page */
+    --s1:#6ee7ff; --s2:#4ade80; --s3:#a3e635; --s4:#facc15;
+    --s5w:#fb923c; --s5s:#f97316; --s6w:#ef4444; --s6s:#dc2626; --s7:#c026d3;
+    --s-unknown:#8b98a5;
+    --tsunami:#a855f7;
+
+    --ring:1px solid color-mix(in srgb, var(--txt) 12%, transparent);
+    --radius:14px;
+    --pad:18px;
+  }
+
+  html[data-theme="dark"]{
+    --bg:#080b11; --bg-grad:#0c111b;
+    --panel:#0e141f; --panel-2:#121a28;
+    --txt:#e6edf3; --muted:#8b98a5; --faint:#5b6673;
+    --accent:#6ee7ff;
+    --map-tiles:"dark";
+  }
+  html[data-theme="light"]{
+    --bg:#eef1f6; --bg-grad:#f6f8fb;
+    --panel:#ffffff; --panel-2:#f2f5f9;
+    --txt:#161b22; --muted:#57606a; --faint:#8b949e;
+    --accent:#0ea5b7;
+    --map-tiles:"light";
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:var(--font-body);
+    color:var(--txt);
+    background:
+      radial-gradient(1200px 600px at 78% -8%, var(--bg-grad), transparent 60%),
+      var(--bg);
+    overflow:hidden;
+  }
+  a{color:var(--accent)}
+
+  /* ---------- shell ---------- */
+  .app{
+    display:grid;
+    grid-template-columns:1fr 380px;
+    grid-template-rows:auto 1fr;
+    grid-template-areas:"top top" "map panel";
+    height:100vh; height:100dvh;
+  }
+
+  header.top{
+    grid-area:top;
+    display:flex; align-items:center; gap:16px;
+    padding:14px 20px;
+    border-bottom:var(--ring);
+    background:color-mix(in srgb, var(--panel) 70%, transparent);
+    backdrop-filter:blur(10px);
+    z-index:600;
+  }
+  .brand{display:flex; align-items:baseline; gap:10px; user-select:none}
+  .brand .mark{
+    font-family:var(--font-display); font-weight:700; font-size:22px; letter-spacing:.06em;
+  }
+  .brand .kanji{font-family:var(--font-jp); font-weight:700; font-size:20px; color:var(--accent)}
+  .brand .tag{
+    font-family:var(--font-mono); font-size:11px; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.14em; padding-left:10px;
+    border-left:var(--ring);
+  }
+
+  .top-right{margin-left:auto; display:flex; align-items:center; gap:14px}
+  .clock{
+    font-family:var(--font-mono); text-align:right; line-height:1.15;
+  }
+  .clock b{font-size:18px; font-weight:700; letter-spacing:.04em}
+  .clock small{display:block; font-size:10px; color:var(--muted); letter-spacing:.16em; text-transform:uppercase}
+
+  .icon-btn{
+    display:grid; place-items:center; width:38px; height:38px;
+    border:var(--ring); border-radius:10px; background:var(--panel-2);
+    color:var(--txt); cursor:pointer; font-size:16px; transition:.18s;
+  }
+  .icon-btn:hover{border-color:var(--accent); color:var(--accent)}
+  .icon-btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  /* ---------- map ---------- */
+  #map{grid-area:map; height:100%; width:100%; background:var(--bg)}
+  .leaflet-container{background:transparent; font-family:var(--font-body)}
+  .leaflet-control-attribution{
+    background:color-mix(in srgb, var(--panel) 80%, transparent)!important;
+    color:var(--muted)!important; font-size:10px!important;
+  }
+  .leaflet-control-attribution a{color:var(--accent)!important}
+  .leaflet-bar a{
+    background:var(--panel)!important; color:var(--txt)!important;
+    border-color:color-mix(in srgb, var(--txt) 12%, transparent)!important;
+  }
+  .leaflet-bar a:hover{background:var(--panel-2)!important}
+
+  /* glowing epicenter dots (divIcon) */
+  .q-dot{
+    display:block; border-radius:50%;
+    width:var(--s); height:var(--s);
+    background:var(--c);
+    box-shadow:0 0 6px 1px var(--c), 0 0 16px 4px color-mix(in srgb, var(--c) 55%, transparent);
+    transition:transform .15s;
+  }
+  .q-wrap:hover .q-dot{transform:scale(1.25)}
+
+  /* the signature: radiating seismic rings on the latest / strong events */
+  .q-pulse{position:relative}
+  .q-pulse::before, .q-pulse::after{
+    content:""; position:absolute; inset:50% auto auto 50%;
+    width:var(--s); height:var(--s); border-radius:50%;
+    transform:translate(-50%,-50%);
+    border:2px solid var(--c);
+    animation:ripple 2.6s ease-out infinite;
+  }
+  .q-pulse::after{animation-delay:1.3s}
+  @keyframes ripple{
+    0%{opacity:.9; width:var(--s); height:var(--s)}
+    100%{opacity:0; width:calc(var(--s) * 7); height:calc(var(--s) * 7)}
+  }
+
+  .q-tooltip{
+    background:var(--panel)!important; color:var(--txt)!important;
+    border:var(--ring)!important; border-radius:9px!important;
+    box-shadow:0 8px 30px rgba(0,0,0,.35)!important; font-family:var(--font-body)!important;
+    padding:8px 11px!important;
+  }
+  .q-tooltip .tt-mag{font-family:var(--font-mono); font-weight:700; font-size:15px}
+  .q-tooltip .tt-place{font-size:12px; color:var(--muted); margin-top:2px}
+  .leaflet-tooltip-top.q-tooltip::before{border-top-color:var(--panel)!important}
+
+  /* ---------- side panel ---------- */
+  .panel{
+    grid-area:panel; overflow-y:auto;
+    border-left:var(--ring); background:var(--panel);
+    display:flex; flex-direction:column;
+  }
+  .panel::-webkit-scrollbar{width:8px}
+  .panel::-webkit-scrollbar-thumb{background:var(--panel-2); border-radius:8px}
+
+  .block{padding:var(--pad); border-bottom:var(--ring)}
+  .block h2{
+    margin:0 0 12px; font-family:var(--font-mono); font-size:11px; font-weight:500;
+    letter-spacing:.18em; text-transform:uppercase; color:var(--muted);
+    display:flex; align-items:center; gap:8px;
+  }
+  .block h2::after{content:""; flex:1; height:1px; background:color-mix(in srgb, var(--txt) 10%, transparent)}
+
+  /* latest event readout */
+  .latest{position:relative}
+  .latest .lead{display:flex; align-items:flex-start; gap:14px}
+  .badge{
+    flex:none; width:64px; height:64px; border-radius:12px;
+    display:grid; place-items:center; text-align:center; line-height:1;
+    background:color-mix(in srgb, var(--c,var(--accent)) 16%, var(--panel-2));
+    border:1px solid color-mix(in srgb, var(--c,var(--accent)) 55%, transparent);
+    box-shadow:0 0 18px color-mix(in srgb, var(--c,var(--accent)) 30%, transparent);
+  }
+  .badge .jp{font-family:var(--font-jp); font-size:11px; color:var(--muted)}
+  .badge .val{font-family:var(--font-display); font-weight:700; font-size:26px; color:var(--c,var(--accent))}
+  .latest .info{min-width:0}
+  .latest .place{font-family:var(--font-display); font-size:19px; font-weight:500; line-height:1.2}
+  .latest .meta{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px 16px}
+  .stat{font-family:var(--font-mono); font-size:13px}
+  .stat span{display:block; font-size:9.5px; color:var(--faint); letter-spacing:.14em; text-transform:uppercase; margin-bottom:2px}
+  .ago{margin-top:12px; font-family:var(--font-mono); font-size:11px; color:var(--muted)}
+
+  /* tsunami banner */
+  .tsunami{
+    display:flex; align-items:center; gap:12px; padding:12px var(--pad);
+    font-size:13px; border-bottom:var(--ring);
+  }
+  .tsunami.none{color:var(--muted)}
+  .tsunami.alert{
+    background:color-mix(in srgb, var(--tsunami) 14%, var(--panel));
+    color:var(--txt); border-bottom:1px solid color-mix(in srgb, var(--tsunami) 45%, transparent);
+  }
+  .tsunami .dot{width:9px; height:9px; border-radius:50%; background:currentColor; flex:none}
+  .tsunami.alert .dot{background:var(--tsunami); box-shadow:0 0 10px var(--tsunami); animation:blink 1.1s steps(1) infinite}
+  @keyframes blink{50%{opacity:.35}}
+  .tsunami b{font-family:var(--font-mono); letter-spacing:.02em}
+
+  /* legend / filter */
+  .legend{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+  .chip{
+    display:flex; align-items:center; gap:9px; padding:7px 9px; border-radius:9px;
+    border:var(--ring); background:var(--panel-2); cursor:pointer;
+    font-family:var(--font-jp); font-size:12.5px; user-select:none; transition:.15s;
+  }
+  .chip:hover{border-color:color-mix(in srgb, var(--sw) 60%, transparent)}
+  .chip .sw{width:12px; height:12px; border-radius:50%; background:var(--sw); flex:none;
+    box-shadow:0 0 8px 1px color-mix(in srgb, var(--sw) 70%, transparent)}
+  .chip[aria-pressed="false"]{opacity:.32; filter:grayscale(.6)}
+  .legend-note{margin-top:10px; font-size:11px; color:var(--faint); line-height:1.5}
+
+  /* recent list */
+  .events{display:flex; flex-direction:column; gap:2px}
+  .event{
+    display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px;
+    padding:10px 8px; border-radius:9px; cursor:pointer; transition:.14s; text-align:left;
+    background:transparent; border:1px solid transparent; color:inherit; width:100%; font:inherit;
+  }
+  .event:hover{background:var(--panel-2); border-color:color-mix(in srgb, var(--txt) 8%, transparent)}
+  .event:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+  .event .sh{
+    width:34px; height:34px; border-radius:8px; flex:none; display:grid; place-items:center;
+    font-family:var(--font-jp); font-weight:700; font-size:13px; color:#08111a;
+    background:var(--ec);
+  }
+  .event .body{min-width:0}
+  .event .p{font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .event .sub{font-family:var(--font-mono); font-size:11px; color:var(--muted)}
+  .event .t{font-family:var(--font-mono); font-size:11px; color:var(--faint); text-align:right; white-space:nowrap}
+
+  .footer{padding:14px var(--pad); font-size:11px; color:var(--faint); line-height:1.6}
+  .footer b{color:var(--muted); font-family:var(--font-mono); font-weight:500}
+
+  .status-pill{
+    display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono);
+    font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.1em;
+  }
+  .status-pill .live{width:7px; height:7px; border-radius:50%; background:#22c55e; box-shadow:0 0 8px #22c55e; animation:blink 2s steps(1) infinite}
+  .status-pill.sample .live{background:#f59e0b; box-shadow:0 0 8px #f59e0b; animation:none}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:860px){
+    .app{grid-template-columns:1fr; grid-template-rows:auto 52vh 1fr;
+         grid-template-areas:"top" "map" "panel"}
+    .panel{border-left:none; border-top:var(--ring)}
+    .brand .tag{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important; transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark">TREMOR</span>
+      <span class="tag" data-i18n="tagline">Japan seismic monitor</span>
+    </div>
+    <div class="top-right">
+      <div class="status-pill" id="source"><span class="live"></span><span id="source-txt" data-i18n="connecting">connecting…</span></div>
+      <div class="clock"><b id="clock">--:--:--</b><small data-i18n="jst">Japan Standard Time</small></div>
+      <button class="icon-btn" id="lang-btn" title="Switch language / 言語切替" aria-label="Switch language"
+              style="width:auto;padding:0 12px;font-family:var(--font-mono);font-size:12px;letter-spacing:.04em">日本語</button>
+      <button class="icon-btn" id="theme-btn" title="Toggle light / dark" aria-label="Toggle theme">☾</button>
+    </div>
+  </header>
+
+  <div id="map" role="region" aria-label="Map of recent earthquakes in Japan"></div>
+
+  <aside class="panel">
+
+    <div class="tsunami none" id="tsunami">
+      <span class="dot"></span>
+      <div><b id="tsunami-txt">No tsunami advisory</b></div>
+    </div>
+
+    <section class="block latest" id="latest-block">
+      <h2 data-i18n="latestTitle">Latest event</h2>
+      <div class="lead">
+        <div class="badge" id="latest-badge">
+          <span class="jp" data-i18n="shindoWord">震度</span><span class="val" id="latest-shindo">–</span>
+        </div>
+        <div class="info">
+          <div class="place" id="latest-place" data-i18n="waiting">Waiting for data…</div>
+          <div class="meta">
+            <div class="stat"><span data-i18n="magnitude">Magnitude</span><b id="latest-mag">–</b></div>
+            <div class="stat"><span data-i18n="depth">Depth</span><b id="latest-depth">–</b></div>
+          </div>
+          <div class="ago" id="latest-ago"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2 data-i18n="intensityTitle">Intensity · shindo</h2>
+      <div class="legend" id="legend"></div>
+      <p class="legend-note" data-i18n="legendNote">Colour = JMA intensity (震度) at the strongest observed point. Dot size = magnitude. Tap a level to filter the map.</p>
+    </section>
+
+    <section class="block" style="flex:1">
+      <h2><span data-i18n="recentTitle">Recent activity</span> <span id="count" style="margin-left:auto;font-size:11px;color:var(--faint)"></span></h2>
+      <div class="events" id="events"></div>
+    </section>
+
+    <div class="footer" id="footer" data-i18n="footer">
+      Data: <b>P2P地震情報 (P2PQuake)</b>, relaying 気象庁 / JMA.
+      Refreshes every 60&nbsp;s. Community project — <b>not</b> an official disaster-prevention service.
+    </div>
+
+  </aside>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+
+/* ---------- shindo scale (JMA) ---------- */
+const SHINDO = {
+  10:{label:"1",   jp:"1",   color:getVar("--s1")},
+  20:{label:"2",   jp:"2",   color:getVar("--s2")},
+  30:{label:"3",   jp:"3",   color:getVar("--s3")},
+  40:{label:"4",   jp:"4",   color:getVar("--s4")},
+  45:{label:"5-",  jp:"5弱", color:getVar("--s5w")},
+  50:{label:"5+",  jp:"5強", color:getVar("--s5s")},
+  55:{label:"6-",  jp:"6弱", color:getVar("--s6w")},
+  60:{label:"6+",  jp:"6強", color:getVar("--s6s")},
+  70:{label:"7",   jp:"7",   color:getVar("--s7")},
+};
+const UNKNOWN = {label:"?", jp:"?", color:getVar("--s-unknown")};
+function shindo(scale){ return SHINDO[scale] || UNKNOWN; }
+function getVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+/* ---------- i18n ---------- */
+const LANG = { current: "en" };
+const I18N = {
+  en:{
+    tagline:"Japan seismic monitor", jst:"Japan Standard Time",
+    latestTitle:"Latest event", shindoWord:"Shindo",
+    magnitude:"Magnitude", depth:"Depth", intensityTitle:"Intensity · shindo",
+    legendNote:"Colour = JMA intensity at the strongest observed point. Dot size = magnitude. Tap a level to filter the map.",
+    recentTitle:"Recent activity", waiting:"Waiting for data…",
+    noTsunami:"No tsunami advisory",
+    tsunamiAlert:(g,p)=>`Tsunami advisory in effect (${g}) — ${p}`,
+    shown:"shown", veryShallow:"very shallow",
+    connecting:"connecting…", live:"live · P2PQuake", sample:"sample data",
+    footer:'Data: <b>P2P地震情報 (P2PQuake)</b>, relaying JMA. Refreshes every 60&nbsp;s. Community project — <b>not</b> an official disaster-prevention service.',
+  },
+  ja:{
+    tagline:"日本 地震モニター", jst:"日本標準時 (JST)",
+    latestTitle:"最新の地震", shindoWord:"震度",
+    magnitude:"マグニチュード", depth:"深さ", intensityTitle:"震度",
+    legendNote:"色 ＝ 最大震度（気象庁）／円の大きさ ＝ マグニチュード。震度をタップすると絞り込めます。",
+    recentTitle:"最近の地震活動", waiting:"データ待機中…",
+    noTsunami:"津波の心配はありません",
+    tsunamiAlert:(g,p)=>`津波予報が発表中（${g}）— ${p}`,
+    shown:"件", veryShallow:"ごく浅い",
+    connecting:"接続中…", live:"ライブ · P2PQuake", sample:"サンプルデータ",
+    footer:'データ：<b>P2P地震情報</b>（気象庁を配信）。60秒ごとに更新。非公式のコミュニティプロジェクトです。',
+  },
+};
+function t(key){ const v = I18N[LANG.current][key]; return v !== undefined ? v : (I18N.en[key] ?? key); }
+
+/* Place-name translation. Japanese epicentre names follow a regular pattern:
+   [prefecture] + [modifier]. We translate known prefectures, seas and sub-regions,
+   and fall back to the original Japanese for anything not in the tables. */
+const PREF = {
+  "北海道":"Hokkaido","青森県":"Aomori","岩手県":"Iwate","宮城県":"Miyagi","秋田県":"Akita",
+  "山形県":"Yamagata","福島県":"Fukushima","茨城県":"Ibaraki","栃木県":"Tochigi","群馬県":"Gunma",
+  "埼玉県":"Saitama","千葉県":"Chiba","東京都":"Tokyo","神奈川県":"Kanagawa","新潟県":"Niigata",
+  "富山県":"Toyama","石川県":"Ishikawa","福井県":"Fukui","山梨県":"Yamanashi","長野県":"Nagano",
+  "岐阜県":"Gifu","静岡県":"Shizuoka","愛知県":"Aichi","三重県":"Mie","滋賀県":"Shiga",
+  "京都府":"Kyoto","大阪府":"Osaka","兵庫県":"Hyogo","奈良県":"Nara","和歌山県":"Wakayama",
+  "鳥取県":"Tottori","島根県":"Shimane","岡山県":"Okayama","広島県":"Hiroshima","山口県":"Yamaguchi",
+  "徳島県":"Tokushima","香川県":"Kagawa","愛媛県":"Ehime","高知県":"Kochi","福岡県":"Fukuoka",
+  "佐賀県":"Saga","長崎県":"Nagasaki","熊本県":"Kumamoto","大分県":"Oita","宮崎県":"Miyazaki",
+  "鹿児島県":"Kagoshima","沖縄県":"Okinawa",
+};
+const DIRECTION = { "北部":"Northern","南部":"Southern","東部":"Eastern","西部":"Western","中部":"Central" };
+const SUBREGION = {
+  "能登地方":"Noto region","加賀地方":"Kaga region","薩摩地方":"Satsuma region","大隅地方":"Ōsumi region",
+  "十勝地方":"Tokachi region","釧路地方":"Kushiro region","根室地方":"Nemuro region","胆振地方":"Iburi region",
+  "石狩地方":"Ishikari region","渡島地方":"Oshima region","檜山地方":"Hiyama region","上川地方":"Kamikawa region",
+  "空知地方":"Sorachi region","飛騨地方":"Hida region","中越":"Chūetsu","上越":"Jōetsu","下越":"Kaetsu",
+  "佐渡":"Sado","会津":"Aizu","中通り":"Nakadōri","浜通り":"Hamadōri",
+};
+const REGION = {
+  "日向灘":"Hyūganada Sea","豊後水道":"Bungo Channel","紀伊水道":"Kii Channel",
+  "能登半島沖":"Off the Noto Peninsula","能登半島":"Noto Peninsula","鳥島近海":"Near Torishima",
+  "三陸沖":"Off Sanriku","房総半島南方沖":"Off the south of the Bōsō Peninsula","房総半島":"Bōsō Peninsula",
+  "伊豆諸島":"Izu Islands","伊豆大島近海":"Near Izu Ōshima","新島・神津島近海":"Near Niijima & Kōzushima",
+  "小笠原諸島西方沖":"Off the west of the Ogasawara Islands","小笠原諸島":"Ogasawara Islands",
+  "父島近海":"Near Chichijima","硫黄島近海":"Near Iwo Jima","奄美大島近海":"Near Amami Ōshima",
+  "沖縄本島近海":"Near Okinawa Main Island","種子島近海":"Near Tanegashima",
+  "相模湾":"Sagami Bay","東京湾":"Tokyo Bay","駿河湾":"Suruga Bay","伊勢湾":"Ise Bay",
+  "三河湾":"Mikawa Bay","大阪湾":"Osaka Bay","若狭湾":"Wakasa Bay",
+  "日本海":"Sea of Japan","日本海中部":"Central Sea of Japan","日本海北部":"Northern Sea of Japan",
+  "東シナ海":"East China Sea","太平洋":"Pacific Ocean",
+  "択捉島南東沖":"Off the southeast of Etorofu","国後島付近":"Near Kunashiri",
+  "根室半島南東沖":"Off the southeast of the Nemuro Peninsula","浦河沖":"Off Urakawa",
+  "十勝沖":"Off Tokachi","釧路沖":"Off Kushiro",
+};
+function composePref(pref, rest){
+  if(rest === "") return pref;
+  if(DIRECTION[rest]) return `${DIRECTION[rest]} ${pref}`;
+  const map = {
+    "沖":`Off ${pref}`, "内陸":`Inland ${pref}`, "沿岸":`${pref} coast`,
+    "西方沖":`Off the west of ${pref}`, "東方沖":`Off the east of ${pref}`,
+    "南方沖":`Off the south of ${pref}`, "北西沖":`Off the northwest of ${pref}`,
+    "北東沖":`Off the northeast of ${pref}`, "南東沖":`Off the southeast of ${pref}`,
+    "近海":`Nearby waters of ${pref}`,
+  };
+  if(map[rest]) return map[rest];
+  if(SUBREGION[rest]) return `${SUBREGION[rest]}, ${pref}`;
+  return `${pref} · ${rest}`; // unknown modifier: keep prefecture, show the rest
+}
+function translatePlace(jp){
+  if(!jp) return jp;
+  if(REGION[jp]) return REGION[jp];
+  for(const k in PREF){ if(jp.startsWith(k)) return composePref(PREF[k], jp.slice(k.length)); }
+  return jp; // fall back to original Japanese
+}
+function placeName(jp){ return LANG.current === "ja" ? jp : translatePlace(jp); }
+function shindoText(s){ return LANG.current === "ja" ? `震度${s.jp}` : `Shindo ${s.label}`; }
+function shindoBadge(s){ return LANG.current === "ja" ? s.jp : s.label; }
+function depthText(d){
+  if(!d) return "–";
+  const s = String(d);
+  return s.includes("ごく浅い") ? t("veryShallow") : s;
+}
+
+function applyLang(){
+  document.documentElement.setAttribute("lang", LANG.current);
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if(k === "footer") el.innerHTML = t("footer");
+    else el.textContent = t(k);
+  });
+  document.getElementById("lang-btn").textContent = LANG.current === "en" ? "日本語" : "EN";
+  buildLegend();
+  render(); renderLatest(); renderEvents(); renderTsunami();
+}
+(function initLang(){
+  let l = "en";
+  try{ l = localStorage.getItem("tremor-lang") || l; }catch(e){}
+  LANG.current = (l === "ja") ? "ja" : "en";
+})();
+
+const API = "https://api.p2pquake.net/v2/history";
+const JP_CENTER = [37.5, 138.2];
+
+/* ---------- theme ---------- */
+const themeBtn = document.getElementById("theme-btn");
+function setTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  themeBtn.textContent = t === "dark" ? "☾" : "☀";
+  try{ localStorage.setItem("tremor-theme", t); }catch(e){}
+  if(window._map) swapTiles(t);
+  refreshLegendColors();
+}
+(function initTheme(){
+  let t = "dark";
+  try{ t = localStorage.getItem("tremor-theme") || t; }catch(e){}
+  setTheme(t);
+})();
+themeBtn.addEventListener("click", ()=>{
+  setTheme(document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark");
+});
+
+/* ---------- map ---------- */
+const TILES = {
+  dark:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+  light:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+};
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> · &copy; <a href="https://carto.com/attributions">CARTO</a>';
+let tileLayer, map = null, layer = null;
+function currentTheme(){ return document.documentElement.getAttribute("data-theme"); }
+function swapTiles(theme){
+  if(!map) return;
+  if(tileLayer) map.removeLayer(tileLayer);
+  tileLayer = L.tileLayer(TILES[theme], { attribution:ATTR, detectRetina:true }).addTo(map);
+}
+if(typeof L !== "undefined"){
+  try{
+    map = L.map("map", { zoomControl:true, attributionControl:true,
+      minZoom:3, maxZoom:9, worldCopyJump:true }).setView(JP_CENTER, 5);
+    window._map = map;
+    swapTiles(currentTheme());
+    layer = L.layerGroup().addTo(map);
+  }catch(e){ console.error("map init failed:", e); }
+}else{
+  console.error("Leaflet failed to load — the side panel still works, map disabled.");
+  const el = document.getElementById("map");
+  if(el) el.innerHTML =
+    '<div style="display:grid;place-items:center;height:100%;color:var(--muted);'+
+    'font-family:var(--font-mono);font-size:13px;text-align:center;padding:24px">'+
+    'Map library couldn\'t load.<br>Check your connection and reload.</div>';
+}
+
+/* ---------- state ---------- */
+let quakes = [];
+const active = new Set(Object.keys(SHINDO).map(Number).concat([-1])); // visible intensities
+
+/* ---------- parsing ---------- */
+function parseCoord(v){
+  if(typeof v === "number") return (v <= -180 || v === -200) ? null : v;
+  if(typeof v === "string"){
+    const m = v.match(/-?\d+(\.\d+)?/);
+    if(!m) return null;
+    const n = parseFloat(m[0]);
+    return (n <= -180) ? null : n;
+  }
+  return null;
+}
+function parseQuake(item){
+  const eq = item.earthquake || {};
+  const h = eq.hypocenter || {};
+  const lat = parseCoord(h.latitude), lng = parseCoord(h.longitude);
+  const magNum = parseFloat(h.magnitude);
+  return {
+    id:item.id || item.time,
+    time:eq.time || item.time,
+    place:h.name || "Unknown region",
+    lat, lng,
+    mag:(isFinite(magNum) && magNum > -1) ? magNum : null,
+    depth:h.depth,
+    scale:(typeof eq.maxScale === "number") ? eq.maxScale : -1,
+    tsunami:eq.domesticTsunami || "None",
+  };
+}
+
+/* ---------- rendering ---------- */
+function dotSize(mag){
+  const m = (mag==null) ? 3.5 : mag;
+  return Math.max(9, Math.min(34, 7 + m*3.2));
+}
+function render(){
+  const visible = quakes.filter(q => q.lat!=null && q.lng!=null && active.has(q.scale));
+  document.getElementById("count").textContent = `${visible.length} ${t("shown")}`;
+  if(!layer) return;
+  layer.clearLayers();
+  visible.forEach((q, i) => {
+    const s = shindo(q.scale), size = dotSize(q.mag);
+    const strong = q.scale >= 45;
+    const pulse = (i === 0) || strong;         // latest + any strong event radiate
+    const icon = L.divIcon({
+      className:"q-wrap", iconSize:[size,size], iconAnchor:[size/2, size/2],
+      html:`<span class="q-dot ${pulse?'q-pulse':''}" style="--c:${s.color}; --s:${size}px"></span>`,
+    });
+    const mk = L.marker([q.lat, q.lng], { icon, zIndexOffset: Math.round((q.mag||0)*100) });
+    mk.bindTooltip(
+      `<span class="tt-mag" style="color:${s.color}">M ${q.mag ?? '–'}</span>` +
+      `<div class="tt-place">${escapeHtml(placeName(q.place))} · ${shindoText(s)}</div>`,
+      { className:"q-tooltip", direction:"top", offset:[0,-size/2] }
+    );
+    mk.addTo(layer);
+  });
+}
+
+function renderLatest(){
+  const q = quakes.find(x => x.scale >= 10) || quakes[0];
+  if(!q) return;
+  const s = shindo(q.scale);
+  const badge = document.getElementById("latest-badge");
+  badge.style.setProperty("--c", s.color);
+  document.getElementById("latest-shindo").textContent = s.label;
+  document.getElementById("latest-place").textContent = placeName(q.place);
+  document.getElementById("latest-mag").textContent = q.mag!=null ? q.mag.toFixed(1) : "–";
+  document.getElementById("latest-depth").textContent = depthText(q.depth);
+  document.getElementById("latest-ago").textContent = q.time ? `${q.time} · ${timeAgo(q.time)}` : "";
+}
+
+function renderEvents(){
+  const el = document.getElementById("events");
+  el.innerHTML = "";
+  quakes.slice(0, 30).forEach(q => {
+    const s = shindo(q.scale);
+    const b = document.createElement("button");
+    b.className = "event";
+    b.innerHTML =
+      `<span class="sh" style="--ec:${s.color}">${shindoBadge(s)}</span>` +
+      `<span class="body"><div class="p">${escapeHtml(placeName(q.place))}</div>` +
+      `<div class="sub">M ${q.mag ?? '–'} · ${depthText(q.depth)}</div></span>` +
+      `<span class="t">${shortTime(q.time)}</span>`;
+    if(q.lat!=null && q.lng!=null && map){
+      b.addEventListener("click", ()=> map.flyTo([q.lat, q.lng], 7, {duration:.8}));
+    }else if(q.lat==null || q.lng==null){ b.disabled = true; b.style.opacity = .5; }
+    el.appendChild(b);
+  });
+}
+
+function renderTsunami(){
+  const el = document.getElementById("tsunami");
+  const txt = document.getElementById("tsunami-txt");
+  const hit = quakes.slice(0,20).find(q => q.tsunami && !["None","Unknown","NonEffective","Checking"].includes(q.tsunami));
+  if(hit){
+    el.className = "tsunami alert";
+    txt.textContent = t("tsunamiAlert")(hit.tsunami, placeName(hit.place));
+  }else{
+    el.className = "tsunami none";
+    txt.textContent = t("noTsunami");
+  }
+}
+
+/* ---------- legend ---------- */
+function buildLegend(){
+  const el = document.getElementById("legend");
+  el.innerHTML = "";
+  Object.entries(SHINDO).reverse().forEach(([scale, s])=>{
+    const on = active.has(Number(scale));
+    const c = document.createElement("button");
+    c.className = "chip"; c.setAttribute("aria-pressed", on ? "true" : "false");
+    c.style.setProperty("--sw", s.color);
+    c.innerHTML = `<span class="sw"></span>${shindoText(s)}`;
+    c.addEventListener("click", ()=>{
+      const isOn = c.getAttribute("aria-pressed")==="true";
+      c.setAttribute("aria-pressed", isOn?"false":"true");
+      if(isOn) active.delete(Number(scale)); else active.add(Number(scale));
+      render();
+    });
+    el.appendChild(c);
+  });
+}
+function refreshLegendColors(){
+  // re-read CSS vars after theme swap (colors are theme-independent here, but keep robust)
+  Object.keys(SHINDO).forEach(k=>{ /* colors fixed; nothing to do */ });
+}
+
+/* ---------- data flow ---------- */
+async function load(){
+  const src = document.getElementById("source");
+  const srcTxt = document.getElementById("source-txt");
+  try{
+    const ctrl = new AbortController();
+    const to = setTimeout(()=>ctrl.abort(), 6000);
+    const res = await fetch(`${API}?codes=551&limit=100`, {cache:"no-store", signal:ctrl.signal});
+    clearTimeout(to);
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const data = await res.json();
+    if(!Array.isArray(data) || !data.length) throw new Error("empty response");
+    quakes = data.map(parseQuake);
+    src.className = "status-pill"; srcTxt.textContent = t("live");
+  }catch(err){
+    console.warn("Live fetch failed, using sample data:", err.message);
+    if(!quakes.length) quakes = SAMPLE.map(parseQuake);
+    src.className = "status-pill sample"; srcTxt.textContent = t("sample");
+  }
+  render(); renderLatest(); renderEvents(); renderTsunami();
+}
+
+/* ---------- clock ---------- */
+function tickClock(){
+  const now = new Date();
+  const jst = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000);
+  const p = n => String(n).padStart(2,"0");
+  document.getElementById("clock").textContent =
+    `${p(jst.getHours())}:${p(jst.getMinutes())}:${p(jst.getSeconds())}`;
+}
+
+/* ---------- helpers ---------- */
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function parseJ(t){ // "2024/09/23 20:09:18.062" -> Date (treated as JST)
+  if(!t) return null;
+  const m = String(t).match(/(\d{4})\/(\d{2})\/(\d{2})\s+(\d{2}):(\d{2})/);
+  if(!m) return null;
+  return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4]-9,+m[5])); // JST->UTC
+}
+function timeAgo(ts){
+  const d = parseJ(ts); if(!d) return "";
+  const s = Math.max(0,(Date.now()-d.getTime())/1000);
+  const ja = LANG.current === "ja";
+  if(s<90) return ja ? "たった今" : "just now";
+  if(s<5400) return `${Math.round(s/60)}${ja ? "分前" : " min ago"}`;
+  if(s<172800) return `${Math.round(s/3600)}${ja ? "時間前" : " h ago"}`;
+  return `${Math.round(s/86400)}${ja ? "日前" : " d ago"}`;
+}
+function shortTime(t){ const m=String(t||"").match(/(\d{2}):(\d{2})/); return m?`${m[1]}:${m[2]}`:"--:--"; }
+
+/* ---------- sample fallback (keeps the map beautiful if the API/CORS is unavailable) ---------- */
+const SAMPLE = [
+  {id:"s1", time:"2024/01/01 16:10", earthquake:{time:"2024/01/01 16:10", maxScale:70, domesticTsunami:"Warning", hypocenter:{name:"石川県能登地方", latitude:37.5, longitude:137.2, depth:"16km", magnitude:"7.6"}}},
+  {id:"s2", time:"2024/01/01 16:18", earthquake:{time:"2024/01/01 16:18", maxScale:50, domesticTsunami:"Watch", hypocenter:{name:"能登半島沖", latitude:37.2, longitude:136.7, depth:"10km", magnitude:"6.1"}}},
+  {id:"s3", time:"2024/08/08 16:43", earthquake:{time:"2024/08/08 16:43", maxScale:60, domesticTsunami:"Watch", hypocenter:{name:"日向灘", latitude:31.7, longitude:131.7, depth:"30km", magnitude:"7.1"}}},
+  {id:"s4", time:"2024/04/17 23:14", earthquake:{time:"2024/04/17 23:14", maxScale:55, domesticTsunami:"None", hypocenter:{name:"豊後水道", latitude:33.2, longitude:132.4, depth:"40km", magnitude:"6.6"}}},
+  {id:"s5", time:"2023/05/05 14:42", earthquake:{time:"2023/05/05 14:42", maxScale:60, domesticTsunami:"None", hypocenter:{name:"能登半島沖", latitude:37.5, longitude:137.3, depth:"12km", magnitude:"6.5"}}},
+  {id:"s6", time:"2022/03/16 23:36", earthquake:{time:"2022/03/16 23:36", maxScale:60, domesticTsunami:"Watch", hypocenter:{name:"福島県沖", latitude:37.7, longitude:141.6, depth:"57km", magnitude:"7.4"}}},
+  {id:"s7", time:"2021/02/13 23:07", earthquake:{time:"2021/02/13 23:07", maxScale:55, domesticTsunami:"None", hypocenter:{name:"福島県沖", latitude:37.7, longitude:141.7, depth:"55km", magnitude:"7.3"}}},
+  {id:"s8", time:"2024/06/03 06:31", earthquake:{time:"2024/06/03 06:31", maxScale:45, domesticTsunami:"None", hypocenter:{name:"石川県能登地方", latitude:37.4, longitude:137.3, depth:"10km", magnitude:"5.9"}}},
+  {id:"s9", time:"2023/10/05 06:00", earthquake:{time:"2023/10/05 06:00", maxScale:40, domesticTsunami:"None", hypocenter:{name:"鳥島近海", latitude:31.0, longitude:140.0, depth:"ごく浅い", magnitude:"6.6"}}},
+  {id:"s10", time:"2024/12/22 03:33", earthquake:{time:"2024/12/22 03:33", maxScale:30, domesticTsunami:"None", hypocenter:{name:"宮城県沖", latitude:38.3, longitude:141.6, depth:"50km", magnitude:"5.3"}}},
+  {id:"s11", time:"2024/11/26 22:47", earthquake:{time:"2024/11/26 22:47", maxScale:40, domesticTsunami:"Watch", hypocenter:{name:"石川県西方沖", latitude:37.2, longitude:136.4, depth:"10km", magnitude:"6.6"}}},
+  {id:"s12", time:"2024/09/23 20:09", earthquake:{time:"2024/09/23 20:09", maxScale:20, domesticTsunami:"None", hypocenter:{name:"長野県南部", latitude:35.8, longitude:137.7, depth:"ごく浅い", magnitude:"3.1"}}},
+  {id:"s13", time:"2023/07/20 10:31", earthquake:{time:"2023/07/20 10:31", maxScale:30, domesticTsunami:"None", hypocenter:{name:"鹿児島県薩摩地方", latitude:31.9, longitude:130.3, depth:"10km", magnitude:"4.2"}}},
+  {id:"s14", time:"2024/02/14 12:39", earthquake:{time:"2024/02/14 12:39", maxScale:20, domesticTsunami:"None", hypocenter:{name:"茨城県沖", latitude:36.4, longitude:141.1, depth:"40km", magnitude:"4.5"}}},
+  {id:"s15", time:"2023/12/18 03:04", earthquake:{time:"2023/12/18 03:04", maxScale:10, domesticTsunami:"None", hypocenter:{name:"和歌山県北部", latitude:34.1, longitude:135.4, depth:"10km", magnitude:"3.0"}}},
+];
+
+/* ---------- boot ---------- */
+/* ---------- boot ---------- */
+document.getElementById("lang-btn").addEventListener("click", ()=>{
+  LANG.current = LANG.current === "en" ? "ja" : "en";
+  try{ localStorage.setItem("tremor-lang", LANG.current); }catch(e){}
+  applyLang();
+});
+
+tickClock(); setInterval(tickClock, 1000);
+// show sample data instantly so the panel is never stuck on "waiting"
+quakes = SAMPLE.map(parseQuake);
+applyLang();               // builds legend + renders everything in the chosen language
+// then try to replace it with live data
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>

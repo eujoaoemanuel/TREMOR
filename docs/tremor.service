@@ -1,0 +1,18 @@
+# Install to /etc/systemd/system/tremor.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tremor
+[Unit]
+Description=Tremor - Japan earthquake & tsunami Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tremor
+WorkingDirectory=/opt/tremor
+EnvironmentFile=/opt/tremor/.env
+ExecStart=/opt/tremor/.venv/bin/python -m tremor
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
