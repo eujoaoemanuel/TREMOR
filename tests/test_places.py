@@ -23,3 +23,12 @@ def test_dashboard_tables_match_python():
     html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
     for name in ("PREF", "REGION", "SUBREGION", "DIRECTION", "MODIFIER"):
         assert _js_table(html, name) == getattr(places, name), f"{name} drifted between bot and dashboard"
+
+
+def test_portuguese_names():
+    assert places.translate("福島県沖", "pt") == "Mar de Fukushima"
+    assert places.translate("長野県南部", "pt") == "Sul de Nagano"
+    assert places.translate("石川県能登地方", "pt") == "Região de Noto, Ishikawa"
+    assert places.translate("十勝地方南部", "pt") == "Sul da região de Tokachi"
+    assert places.translate("日向灘", "pt") == "Mar de Hyūga"
+    assert places.translate("石川県能登地方", "ja") == "石川県能登地方"
