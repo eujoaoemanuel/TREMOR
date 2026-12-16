@@ -20,8 +20,7 @@ from importlib import resources
 from PIL import Image, ImageDraw, ImageFont
 
 from .constants import shindo
-from .embeds import parse_jst
-from .models import Quake
+from .models import Quake, parse_jst
 
 log = logging.getLogger("tremor.mapgen")
 

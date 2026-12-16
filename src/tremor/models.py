@@ -13,9 +13,22 @@ Reference: https://www.p2pquake.net/develop/json_api_v2/
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .constants import GRADE_ORDER
+
+JST = timezone(timedelta(hours=9))
+
+
+def parse_jst(text: str | None) -> datetime | None:
+    """'2024/01/01 16:10:00(.123)' (JST) -> aware datetime, or None."""
+    for fmt in ("%Y/%m/%d %H:%M:%S.%f", "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M"):
+        try:
+            return datetime.strptime((text or "").strip(), fmt).replace(tzinfo=JST)
+        except ValueError:
+            continue
+    return None
 
 
 def _coord(value: Any) -> float | None:
@@ -82,6 +95,15 @@ class Quake:
     max_scale: int
     tsunami: str
     points: list[dict[str, Any]] = field(default_factory=list)
+    received: str = ""        # when P2PQuake relayed this report (JST)
+
+    @property
+    def delay_seconds(self) -> int | None:
+        """How long after the earthquake this report reached us. Honest about 'real time'."""
+        a, b = parse_jst(self.time), parse_jst(self.received)
+        if not a or not b or b < a:
+            return None
+        return int((b - a).total_seconds())
 
     @property
     def has_location(self) -> bool:
@@ -121,6 +143,7 @@ class Quake:
             max_scale=_scale(eq.get("maxScale")),
             tsunami=eq.get("domesticTsunami") or "Unknown",
             points=list(item.get("points") or []),
+            received=item.get("time") or "",
         )
 
 
