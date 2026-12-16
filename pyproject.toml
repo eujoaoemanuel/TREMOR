@@ -38,3 +38,8 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# translation tables read better one entry per line, even when an entry is long
+"src/tremor/constants.py" = ["E501"]
+"src/tremor/embeds.py" = ["E501"]

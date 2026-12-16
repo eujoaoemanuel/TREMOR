@@ -101,7 +101,7 @@ class Tremor(discord.Client):
         key = quake.event_key
         if key not in self._posted and not self.should_alert(quake):
             return
-        embed = embeds.quake_embed(quake)
+        embed = embeds.quake_embed(quake, self.config.lang)
         png = await mapgen.render_quake_async(quake)
         files = []
         if png:
@@ -112,7 +112,7 @@ class Tremor(discord.Client):
     async def on_tsunami(self, channel: discord.abc.Messageable, forecast: TsunamiForecast) -> None:
         if not forecast.cancelled and forecast.highest_grade in (None, "Unknown"):
             return
-        await channel.send(embed=embeds.tsunami_embed(forecast))
+        await channel.send(embed=embeds.tsunami_embed(forecast, self.config.lang))
 
     async def on_eew(self, channel: discord.abc.Messageable, warning: EarlyWarning) -> None:
         if warning.test and self.config.ws_url != SANDBOX_WS:
@@ -120,7 +120,7 @@ class Tremor(discord.Client):
             return
         if warning.cancelled and warning.event_key not in self._posted:
             return  # nothing of ours to withdraw
-        await self._post_or_edit(channel, warning.event_key, embeds.eew_embed(warning), [])
+        await self._post_or_edit(channel, warning.event_key, embeds.eew_embed(warning, self.config.lang), [])
 
     async def _post_or_edit(self, channel: discord.abc.Messageable, key: str,
                             embed: discord.Embed, files: list[discord.File]) -> None:
@@ -174,7 +174,7 @@ def register_commands(bot: Tremor) -> None:
         if quake is None:
             await interaction.followup.send("No earthquake at that level in the recent history.")
             return
-        embed = embeds.quake_embed(quake)
+        embed = embeds.quake_embed(quake, bot.config.lang)
         png = await mapgen.render_quake_async(quake)
         if png:
             embed.set_image(url=f"attachment://{MAP_NAME}")
@@ -207,6 +207,7 @@ def register_commands(bot: Tremor) -> None:
             last_message=ago,
             dashboard_url=bot.config.dashboard_url,
             sandbox=bot.config.ws_url == SANDBOX_WS,
+            lang=bot.config.lang,
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 

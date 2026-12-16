@@ -41,6 +41,13 @@ def _min_scale(raw: str | None) -> int:
     return code
 
 
+def _lang(raw: str | None) -> str:
+    lang = (raw or "en").strip().lower()[:2]
+    if lang not in ("en", "pt"):
+        raise ConfigError(f"ALERT_LANG={raw!r}: use en (English) or pt (português).")
+    return lang
+
+
 @dataclass(slots=True)
 class Config:
     token: str
@@ -49,6 +56,7 @@ class Config:
     relay_eew: bool = True         # earthquake early warnings (緊急地震速報)
     dashboard_url: str = ""        # where /map points; empty hides the link
     ws_url: str = LIVE_WS          # set TREMOR_SANDBOX=true to rehearse with test data
+    lang: str = "en"               # alert language: en | pt
 
     @classmethod
     def from_env(cls) -> Config:
@@ -69,4 +77,5 @@ class Config:
             relay_eew=_bool(os.environ.get("RELAY_EEW"), True),
             dashboard_url=os.environ.get("DASHBOARD_URL", "").strip(),
             ws_url=SANDBOX_WS if sandbox else LIVE_WS,
+            lang=_lang(os.environ.get("ALERT_LANG")),
         )

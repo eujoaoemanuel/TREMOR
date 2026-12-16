@@ -5,7 +5,7 @@ from tremor.config import LIVE_WS, SANDBOX_WS, Config, ConfigError
 
 @pytest.fixture
 def env(monkeypatch):
-    for k in ("MIN_SCALE", "RELAY_EEW", "DASHBOARD_URL", "TREMOR_SANDBOX"):
+    for k in ("MIN_SCALE", "RELAY_EEW", "DASHBOARD_URL", "TREMOR_SANDBOX", "ALERT_LANG"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("DISCORD_TOKEN", "abc")
     monkeypatch.setenv("ALERT_CHANNEL_ID", "123")
@@ -42,5 +42,14 @@ def test_placeholder_token_is_rejected(env):
 
 def test_channel_must_be_numeric(env):
     env.setenv("ALERT_CHANNEL_ID", "#alerts")
+    with pytest.raises(ConfigError):
+        Config.from_env()
+
+
+def test_alert_language(env):
+    assert Config.from_env().lang == "en"
+    env.setenv("ALERT_LANG", "pt-BR")
+    assert Config.from_env().lang == "pt"
+    env.setenv("ALERT_LANG", "fr")
     with pytest.raises(ConfigError):
         Config.from_env()

@@ -46,3 +46,20 @@ def test_parse_jst():
     d = embeds.parse_jst("2024/01/01 16:10:00")
     assert d.utcoffset().total_seconds() == 9 * 3600 and d.hour == 16
     assert embeds.parse_jst("garbage") is None
+
+
+def test_portuguese_alert(payload):
+    e = embeds.quake_embed(Quake.from_payload(payload("quake_detail")), "pt")
+    assert "Região de Noto, Ishikawa" in e.title
+    assert "Intensidades detalhadas" in e.author.name
+    assert "Shindo 7" in e.fields[0].value and "PROFUND." in e.fields[0].value
+    assert any("Alerta de tsunami" in f.value for f in e.fields)
+    assert any(f.name.startswith("Como é um") for f in e.fields)
+    t = embeds.tsunami_embed(TsunamiForecast.from_payload(payload("tsunami")), "pt")
+    assert t.title == "大津波警報 · Alerta de grande tsunami"
+
+
+def test_delay_is_measured_from_the_quake(payload):
+    q = Quake.from_payload(payload("quake_detail"))     # quake 16:10:00, relayed 16:22:30
+    assert q.delay_seconds == 750
+    assert "12 min 30 s after the quake" in embeds.quake_embed(q).fields[0].value
