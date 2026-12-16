@@ -1,253 +1,230 @@
-<div align="center">
+<p align="center"><img src="docs/banner.png" alt="TREMOR — Tsunami & Real-time Earthquake Monitoring, Observation & Relay" width="900"></p>
 
-<img src="docs/banner.svg" alt="Tremor" width="820">
+Tremor watches Japan's earthquake feed and relays it the way a monitoring
+console would: in a Discord channel the moment JMA publishes, and on a live
+web page built like a seismic operations screen.
 
-**Real-time earthquake & tsunami monitor for Japan — on Discord.**
-
-**TREMOR** — *Tsunami & Real-time Earthquake Monitoring, Observation & Relay.*
-It watches the [P2P地震情報 (P2PQuake)][p2pquake] feed and turns it into instant Discord
-alerts plus a live, interactive dashboard.
-
-[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![discord.py](https://img.shields.io/badge/discord.py-2.4-5865F2?logo=discord&logoColor=white)](https://discordpy.readthedocs.io/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Data: P2PQuake](https://img.shields.io/badge/data-P2PQuake%20%2F%20JMA-6ee7ff.svg)][p2pquake]
-
-</div>
+The data is JMA's, relayed by [P2P地震情報 (P2PQuake)][p2pquake]. Tremor is a
+community project, **not an official warning service** — for decisions that
+matter, follow the [Japan Meteorological Agency][jma] and local authorities.
 
 ---
 
-> ⚠️ **Not an official disaster-prevention service.** Tremor relays a community
-> data source and is meant for hobby/community use. For life-safety decisions,
-> follow the [Japan Meteorological Agency (JMA)][jma] and local authorities.
+## The dashboard
 
-## What it does
+<p align="center"><img src="docs/dashboard-dark.png" alt="Tremor dashboard, dark theme" width="100%"></p>
 
-- **Instant alerts.** A WebSocket listener receives earthquake reports, tsunami
-  forecasts, and Earthquake Early Warnings (緊急地震速報) the moment they're
-  published, and posts a rich embed to your channel.
-- **Intensity-aware.** Alerts are coloured and thresholded by the JMA **shindo**
-  scale (震度1–7), so you only get pinged for what matters to you.
-- **Epicentre maps.** Each alert ships with a dark-themed static map pinpointing
-  the epicentre, generated on the fly.
-- **Live dashboard.** A standalone web page (`web/index.html`) renders recent
-  activity as glowing, pulsing epicentres on an interactive map — light & dark
-  mode, an **English / 日本語 toggle**, shindo legend/filter, and a
-  seismograph-style readout panel.
-- **Slash commands.** `/ultimo`, `/mapa`, `/status`.
+One HTML file, no build step. What's on the screen:
 
-## Screenshots
-
-The interactive dashboard, in dark and light mode (English by default, with a 日本語 toggle):
-
-<p align="center">
-  <img src="docs/dashboard-dark.svg" alt="Tremor dashboard — dark mode" width="49%">
-  <img src="docs/dashboard-light.svg" alt="Tremor dashboard — light mode" width="49%">
-</p>
-
-A Discord alert embed, posted automatically when an event crosses your intensity threshold:
+- **The map is drawn, not tiled.** The coastline ships inside the page (Natural
+  Earth 1:10m), so it loads instantly, works offline and never shows a
+  half-loaded grid. Each earthquake is a circle in its **JMA intensity colour**
+  — the same palette JMA prints on its own maps — sized by magnitude.
+- **The selected event** gets JMA's red **×**, a crosshair, range rings at 50,
+  100 and 200 km and a readout with coordinates, depth, magnitude and origin
+  time. The newest one sends out sonar rings — faster when it was strong.
+- **The side panel** shows the latest felt earthquake in plain words — including
+  **what that intensity feels like** — your prefecture's observed shaking, and
+  everything felt in the last 24 hours. JMA sends up to three reports per event
+  (intensity flash → epicentre → detailed intensities); the page merges them
+  instead of listing the same shake three times.
+- **The intensity ladder** (bottom left) filters the map and the list to "from
+  this level up".
+- **Tsunami status** comes from the actual tsunami forecasts (code 552), not
+  guessed from earthquake reports.
+- **Português / English / 日本語**, **dark and light** themes, JST and UTC
+  clocks. Language and theme are remembered.
+- **Every panel explains itself.** The small (?) next to each title says what
+  it shows — shindo vs. magnitude, what a tsunami advisory means, how late the
+  reports are — and the ? in the header opens a guide to the intensity scale.
 
 <p align="center">
-  <img src="docs/alert.svg" alt="Discord earthquake alert embed" width="60%">
+  <img src="docs/dashboard-light.png" alt="Light theme in Portuguese" width="68%">
+  <img src="docs/dashboard-mobile.png" alt="On a phone" width="22%">
 </p>
 
-<sub>Images are UI previews rendered to scale; live colours and data come from the P2PQuake feed.</sub>
+<sub>Screenshots are the real page, rendered with a replayed set of events so
+they don't depend on what happened today.</sub>
 
-## How it works
+If the feed can't be reached the page says so in the header and shows a
+labelled sample, so it never sits on a blank screen.
 
-<p align="center">
-  <img src="docs/architecture.svg" alt="Tremor architecture" width="90%">
-</p>
+## The Discord alerts
 
-The listener pushes; the slash commands pull. The web dashboard is fully
-self-contained and talks to the API directly from the browser, falling back to
-bundled sample data if the network or CORS blocks the request — so it always
-looks alive.
+<p align="center"><img src="docs/epicentre-example.png" alt="Epicentre map attached to an alert" width="640"></p>
 
-## Installation
+Every alert carries the same things in the same place:
 
-### 1. Prerequisites
-
-You need **Python 3.11+** and **git**.
-
-<details>
-<summary><b>Windows</b></summary>
-
-1. Download Python from [python.org/downloads](https://www.python.org/downloads/).
-2. Run the installer and **check “Add python.exe to PATH”** before clicking Install.
-3. Install git from [git-scm.com](https://git-scm.com/download/win) (default options are fine).
-4. Verify in a new *Command Prompt*: `python --version` and `git --version`.
-</details>
-
-<details>
-<summary><b>macOS</b></summary>
-
-```bash
-# with Homebrew (https://brew.sh)
-brew install python git
-python3 --version && git --version
 ```
-</details>
+震度7　M7.6 · Noto region, Ishikawa
+1 2 3 4 5- 5+ 6- 6+ [7]
 
-<details>
-<summary><b>Linux (Debian/Ubuntu)</b></summary>
+ORIGIN      2024-01-01 16:10 JST
+EPICENTRE   37.5°N 137.2°E
+DEPTH       16 km
+MAGNITUDE   M7.6
+MAX SHINDO  7  (Shindo 7)
 
-```bash
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip git
-python3 --version && git --version
-```
-</details>
-
-### 2. Get the code
-
-```bash
-git clone https://github.com/<you>/tremor.git
-cd tremor
+Strongest shaking   7  Ishikawa（石川県）
+                    6- Niigata（新潟県）
+Tsunami             津波警報 — Tsunami warning
 ```
 
-### 3. Create the Discord bot
+…plus the map above, drawn by the bot itself (same coastline and colours as the
+page's dark theme, no tile servers involved).
 
-<!-- This is the part people get stuck on, so it's spelled out step by step. -->
+What makes it pleasant to live with:
 
-1. Go to the **[Discord Developer Portal](https://discord.com/developers/applications)** and sign in.
-2. Click **New Application**, name it `Tremor`, accept the terms, and **Create**.
-3. In the left sidebar open **Bot**. Click **Add Bot** → **Yes, do it!**
-4. Under **Privileged Gateway Intents**, you can leave them **off** — Tremor only needs default intents.
-5. Click **Reset Token** → **Copy**. This is your `DISCORD_TOKEN`.
-   > 🔒 Treat it like a password. If it ever leaks, come back here and reset it.
-6. In the sidebar open **OAuth2 → URL Generator**:
-   - **Scopes:** check `bot` **and** `applications.commands`.
-   - **Bot Permissions:** check `Send Messages`, `Embed Links`, and `Attach Files`.
-7. Copy the generated URL at the bottom, open it in your browser, and **invite the bot** to your server.
-8. Get your channel ID: in Discord, enable **Settings → Advanced → Developer Mode**, then
-   right-click the channel where alerts should appear → **Copy Channel ID**.
+- **One message per earthquake.** The intensity flash is posted within about a
+  minute; when the epicentre and the detailed report arrive, Tremor **edits that
+  same message** instead of posting two more.
+- **Early warnings** (緊急地震速報) are posted the same way: each new issue
+  updates the original, and a cancellation turns it into "取消 · cancelled".
+  P2PQuake's **test** warnings are dropped.
+- **Your threshold, written the JMA way.** `MIN_SCALE=5-` means 震度5弱 and up.
+  Tsunami advisories always get through.
+- **Place names in both languages**: `Noto region, Ishikawa（石川県能登地方）`.
 
-Keep the **token** and **channel ID** handy for the next step.
+## Install
 
-### 4. Run it — plug and play
+You need **Python 3.11+**. On Windows, tick *Add python.exe to PATH* in the
+installer.
 
-A single launcher handles everything. The **first** run installs dependencies; every
-run **after** that starts the bot automatically.
+**1. Create the bot.** In the [Discord Developer Portal](https://discord.com/developers/applications):
+*New Application* → *Bot* → *Reset Token* → copy it (treat it like a password).
+Under *OAuth2 → URL Generator* tick `bot` and `applications.commands`, then the
+permissions **Send Messages**, **Embed Links** and **Attach Files**; open the
+generated URL and add the bot to your server. No privileged intents needed.
 
-| OS | How |
+**2. Get the channel ID.** Discord → *Settings → Advanced → Developer Mode* on,
+then right-click the alerts channel → *Copy Channel ID*.
+
+**3. Run it.**
+
+| | |
 |---|---|
-| **Windows** | Double-click **`run.bat`** (or run it in a terminal). |
-| **macOS / Linux** | `chmod +x run.sh` once, then `./run.sh`. |
+| Windows | double-click `run.bat` |
+| macOS / Linux | `./run.sh` |
 
-What happens:
-
-1. **First run** → creates an isolated `.venv`, installs the dependencies, then creates a
-   `.env` file and asks you to fill it in.
-2. **Open `.env`** in any text editor and paste your `DISCORD_TOKEN` and `ALERT_CHANNEL_ID`
-   (and adjust `MIN_SCALE` if you like).
-3. **Run the launcher again** → it detects the finished setup and **starts the bot**.
-
-That's it — leave it running and it will post alerts to your channel.
+The first run creates `.venv`, installs what's needed and writes a `.env` for
+you. Paste the token and channel ID into it and run the launcher again. When
+`requirements.txt` changes after an update, the launcher reinstalls by itself.
 
 <details>
-<summary>Prefer to do it manually?</summary>
+<summary>Without the launcher</summary>
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env               # then edit it
-PYTHONPATH=src python -m tremor    # Windows: set PYTHONPATH=src && python -m tremor
+cp .env.example .env                                   # then edit it
+PYTHONPATH=src python -m tremor                         # Windows: set PYTHONPATH=src && python -m tremor
 ```
 </details>
-
-### 5. The dashboard
-
-Just open **`web/index.html`** in any browser — no build step. To make `/mapa` link to it,
-host the file (GitHub Pages / Netlify / Cloudflare Pages) and set `DASHBOARD_URL` in
-`src/tremor/bot.py`.
-
-### Language (English / 日本語)
-
-The dashboard defaults to **English**. The button in the top bar (**日本語 / EN**)
-switches the whole interface between English and Japanese, and your choice is
-remembered for next time.
-
-Place names arrive from the API in Japanese (e.g. `石川県能登地方`). In English mode
-Tremor translates them on the fly — prefectures, seas, bays, peninsulas and common
-sub-regions — so `石川県能登地方` becomes **“Noto region, Ishikawa”** and `日向灘`
-becomes **“Hyūganada Sea”**. Anything not in the translation tables falls back to the
-original Japanese, so nothing ever breaks.
-
-To add or fix a translation, edit the `PREF`, `REGION` and `SUBREGION` tables near the
-top of the script in `web/index.html`. To change the default language, set
-`LANG.current` (or clear the saved `tremor-lang` value in your browser).
 
 ## Configuration
 
-All configuration is via environment variables (see [`.env.example`](.env.example)):
+All in `.env` (see [`.env.example`](.env.example)):
 
-| Variable | Default | Description |
+| Variable | Default | |
 |---|---|---|
-| `DISCORD_TOKEN` | — | Bot token (required). |
-| `ALERT_CHANNEL_ID` | — | Channel where alerts are posted (required). |
-| `MIN_SCALE` | `30` | Minimum shindo code to alert on (`30` = 震度3). |
-| `RELAY_EEW` | `true` | Relay Earthquake Early Warnings. |
+| `DISCORD_TOKEN` | — | Bot token. Required. |
+| `ALERT_CHANNEL_ID` | — | Channel for alerts. Required. |
+| `MIN_SCALE` | `3` | Lowest intensity that alerts: `1 2 3 4 5- 5+ 6- 6+ 7` (`5弱`, `6強`… and JMA codes like `45` also work). |
+| `RELAY_EEW` | `true` | Post earthquake early warnings. |
+| `DASHBOARD_URL` | empty | Where your hosted `web/index.html` lives; `/map` links to it. |
+| `TREMOR_SANDBOX` | `false` | Use P2PQuake's sandbox feed to rehearse with fake events. |
 
-Shindo codes: `10`=1, `20`=2, `30`=3, `40`=4, `45`=5弱, `50`=5強, `55`=6弱, `60`=6強, `70`=7.
+If something is wrong, Tremor says what and stops — e.g. *"MIN_SCALE='8' isn't
+a shindo level…"* — instead of printing a stack trace.
 
 ## Commands
 
-| Command | What it does |
+| | |
 |---|---|
-| `/ultimo` | Most recent earthquake, with a generated epicentre map. |
-| `/mapa` | Link to the live interactive dashboard. |
-| `/status` | Current alert threshold and feed status. |
+| `/latest [min_shindo]` | The most recent earthquake (optionally at or above a level), with its map. |
+| `/map` | Link to your dashboard. |
+| `/status` | Is the feed connected, when did data last arrive, which threshold is in use. |
 
-## Deployment
+## Hosting the dashboard
 
-Tremor needs to stay online to catch alerts. Any always-on host works:
+`web/index.html` is self-contained: put it on GitHub Pages, Cloudflare Pages or
+Netlify, or just open it from disk. Then set `DASHBOARD_URL` so `/map` points to it.
 
-- **Raspberry Pi / home server** — cheap and always on.
-- **A small VPS** or a free tier (Fly.io, Railway) — run `python -m tremor`.
-- **systemd** on Linux — a sample unit lives in [`docs/tremor.service`](docs/tremor.service).
+## Keeping it running
 
-Host the dashboard as static files anywhere (GitHub Pages, Netlify, Cloudflare
-Pages), then set `DASHBOARD_URL` in `src/tremor/bot.py` so `/mapa` points to it.
+Any always-on machine works (a Raspberry Pi is plenty). On Linux there's a
+systemd unit in [`docs/tremor.service`](docs/tremor.service):
 
-## Project structure
-
-```
-tremor/
-├── src/tremor/
-│   ├── __main__.py      # entry point (python -m tremor)
-│   ├── bot.py           # Discord client, slash commands, alert loop
-│   ├── listener.py      # P2PQuake WebSocket + reconnect/dedupe
-│   ├── models.py        # defensive parsing into typed objects
-│   ├── mapgen.py        # dark epicentre map → PNG
-│   ├── constants.py     # shindo scale, colours, tsunami grades
-│   └── config.py        # env-based configuration
-├── web/index.html       # live interactive dashboard (standalone)
-├── docs/                # screenshots, systemd unit
-├── run.sh / run.bat     # plug-and-play installer + launcher
-├── requirements.txt
-└── .env.example
+```bash
+sudo cp docs/tremor.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now tremor
 ```
 
-## Data source & credits
+The WebSocket listener reconnects on its own with backoff; `/status` shows how
+it's doing.
 
-Seismic data from [P2P地震情報 (P2PQuake)][p2pquake], which relays information
-published by the [Japan Meteorological Agency][jma]. Free for commercial and
-non-commercial use under its [secondary-use terms](https://www.p2pquake.net/secondary_use/).
-Map tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
-styled by © [CARTO](https://carto.com/attributions).
+## How it fits together
 
-## Roadmap
+```mermaid
+flowchart LR
+  JMA[気象庁 JMA] --> P2P[P2PQuake]
+  P2P -- WebSocket --> L[listener.py<br>reconnects · drops duplicates]
+  L --> B[bot.py<br>threshold · one message per event]
+  B --> E[embeds.py] --> D[(Discord)]
+  B --> M[mapgen.py<br>bundled coastline] --> D
+  P2P -- history API --> W[web/index.html]
+```
 
-- [ ] Per-guild configuration (threshold & channel via slash command)
-- [ ] Region subscriptions ("only alert me for Kansai")
-- [ ] Historical `/mapa <date>` snapshots
-- [ ] WebSocket relay of tsunami areas onto the dashboard in real time
+```
+src/tremor/
+  __main__.py    entry point (python -m tremor)
+  bot.py         relay loop, post-then-edit, slash commands
+  listener.py    WebSocket client with backoff and de-duplication
+  models.py      the API's sentinels (-200, -1, 0) turned into honest values
+  embeds.py      the bulletin layout
+  mapgen.py      epicentre map from the bundled coastline
+  places.py      Japanese place names → English
+  constants.py   JMA intensity scale and colours, tsunami grades
+  config.py      .env parsing with readable errors
+  assets/        coastline (Natural Earth) and IBM Plex Mono for map labels
+web/index.html   the dashboard
+tests/           pytest suite with real-shaped P2PQuake payloads
+tools/           sync_coast.py — copies the coastline into the dashboard
+```
+
+## Development
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest
+```
+
+The tests cover the API's odd corners (unknown coordinates are `-200`, depth
+`0` means "very shallow", not "unknown"), the merge of an event's reports into
+one message, test early warnings being dropped, the map rendering offline, and
+that the dashboard and the bot still agree on colours, place names and
+coastline. After editing `src/tremor/assets/coast.json`, run
+`python tools/sync_coast.py`.
+
+## Data and credits
+
+- Earthquake, tsunami and EEW data: [P2P地震情報][p2pquake], relaying the
+  [Japan Meteorological Agency][jma], under its
+  [secondary-use terms](https://www.p2pquake.net/secondary_use/).
+- Coastline: [Natural Earth](https://www.naturalearthdata.com/) (public domain),
+  via [world-atlas](https://github.com/topojson/world-atlas).
+- Typeface: [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License,
+  `src/tremor/assets/OFL-IBM-Plex.txt`).
+
+## Not yet
+
+- Per-server settings (threshold and channel by slash command).
+- Subscriptions by region ("only Kansai").
+- Tsunami forecast areas drawn on the dashboard map.
 
 ## License
 
-[MIT](LICENSE) © 2026
+[MIT](LICENSE)
 
 [p2pquake]: https://www.p2pquake.net/develop/
 [jma]: https://www.jma.go.jp/
