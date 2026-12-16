@@ -1,0 +1,8 @@
+{"_id":"65927a2b9e8a9e7f3c1a0001","code":551,"time":"2024/01/01 16:11:47.123",
+ "issue":{"source":"気象庁","time":"2024/01/01 16:11:00","type":"ScalePrompt","correct":"None"},
+ "earthquake":{"time":"2024/01/01 16:10:00","maxScale":70,"domesticTsunami":"Checking","foreignTsunami":"Unknown",
+   "hypocenter":{"name":"","latitude":-200,"longitude":-200,"depth":-1,"magnitude":-1}},
+ "points":[{"pref":"石川県","addr":"能登地方","isArea":true,"scale":70},
+           {"pref":"新潟県","addr":"上越","isArea":true,"scale":55},
+           {"pref":"富山県","addr":"東部","isArea":true,"scale":50}],
+ "comments":{"freeFormComment":""}}

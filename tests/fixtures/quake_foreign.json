@@ -1,0 +1,5 @@
+{"_id":"6600000000000000000000bb","code":551,"time":"2024/04/03 09:05:00.000",
+ "issue":{"source":"気象庁","time":"2024/04/03 09:05:00","type":"Foreign","correct":"None"},
+ "earthquake":{"time":"2024/04/03 08:58:00","maxScale":-1,"domesticTsunami":"Checking","foreignTsunami":"WarningNearby",
+   "hypocenter":{"name":"台湾付近","latitude":23.8,"longitude":121.6,"depth":-1,"magnitude":7.7}},
+ "points":[],"comments":{"freeFormComment":""}}

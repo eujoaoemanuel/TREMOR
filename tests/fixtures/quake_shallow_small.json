@@ -1,0 +1,6 @@
+{"_id":"6600000000000000000000aa","code":551,"time":"2024/09/23 20:10:02.000",
+ "issue":{"source":"気象庁","time":"2024/09/23 20:10:00","type":"ScaleAndDestination","correct":"None"},
+ "earthquake":{"time":"2024/09/23 20:09:00","maxScale":20,"domesticTsunami":"None","foreignTsunami":"Unknown",
+   "hypocenter":{"name":"長野県南部","latitude":35.8,"longitude":137.7,"depth":0,"magnitude":3.1}},
+ "points":[{"pref":"長野県","addr":"木曽町","isArea":false,"scale":20}],
+ "comments":{"freeFormComment":""}}
