@@ -1,3 +1,3 @@
-"""Tremor — a real-time earthquake & tsunami monitor for Japan on Discord."""
+"""Tremor — a real-time earthquake & tsunami monitor for Japan, on Discord."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

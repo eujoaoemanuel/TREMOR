@@ -1,39 +1,37 @@
-"""Discord bot: relays P2PQuake alerts and answers slash commands.
+"""Discord side of Tremor: relays the feed and answers slash commands.
+
+JMA publishes several reports for one earthquake — an intensity flash within
+about a minute, then the epicentre, then the detailed intensities. Tremor posts
+**one** message per event and edits it as each report arrives, instead of
+flooding the channel with three alerts for the same shake. Early warnings work
+the same way: every new issue of an EEW edits the original post.
 
 Commands
 --------
-/ultimo  — the most recent earthquake, with a generated epicentre map
-/status  — how the bot is doing and what it's watching
-/mapa    — a link to the live interactive dashboard
-
-The alert loop consumes the WebSocket stream and posts an embed whenever an
-earthquake meets the configured intensity threshold (or an EEW arrives).
+/latest [min_shindo]  the most recent earthquake (optionally at or above a level)
+/map                  link to the live dashboard
+/status               feed health and the alert settings in use
 """
 
 from __future__ import annotations
 
+import io
 import logging
+from collections import OrderedDict
 
 import aiohttp
 import discord
 from discord import app_commands
 
-from . import listener, mapgen
-from .config import Config
-from .constants import (
-    CODE_EEW,
-    CODE_QUAKE,
-    CODE_TSUNAMI,
-    shindo,
-    tsunami,
-)
-from .models import Quake, TsunamiForecast
+from . import embeds, listener, mapgen
+from .config import SANDBOX_WS, Config
+from .constants import CODE_EEW, CODE_QUAKE, CODE_TSUNAMI, SCALE, domestic_tsunami, shindo
+from .models import EarlyWarning, Quake, TsunamiForecast
 
 log = logging.getLogger("tremor.bot")
 
 HISTORY_URL = "https://api.p2pquake.net/v2/history"
-# Set this to your deployed dashboard URL (see web/index.html).
-DASHBOARD_URL = "https://tremor-bah.pages.dev/"
+MAP_NAME = "epicentre.png"
 
 
 class Tremor(discord.Client):
@@ -41,168 +39,177 @@ class Tremor(discord.Client):
         super().__init__(intents=discord.Intents.default())
         self.config = config
         self.tree = app_commands.CommandTree(self)
-        self._session: aiohttp.ClientSession | None = None
+        self.feed = listener.FeedStatus()
+        self._http: aiohttp.ClientSession | None = None
+        # event key -> the message we posted for it, so later reports can edit it
+        self._posted: OrderedDict[str, discord.Message] = OrderedDict()
 
+    # ------------------------------------------------------------------ lifecycle
     async def setup_hook(self) -> None:
-        self._session = aiohttp.ClientSession()
+        self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10))
         register_commands(self)
         await self.tree.sync()
-        self.loop.create_task(self.alert_loop())
+        self.loop.create_task(self.relay())
 
     async def close(self) -> None:
-        if self._session:
-            await self._session.close()
+        if self._http:
+            await self._http.close()
         await super().close()
 
-    async def fetch_latest_quake(self) -> Quake | None:
-        assert self._session is not None
-        params = {"codes": str(CODE_QUAKE), "limit": "1"}
-        async with self._session.get(HISTORY_URL, params=params) as resp:
-            data = await resp.json()
-        return Quake.from_payload(data[0]) if data else None
-
     async def on_ready(self) -> None:
-        log.info("logged in as %s (watching min_scale=%s)", self.user, self.config.min_scale)
-        await self.change_presence(
-            activity=discord.Activity(type=discord.ActivityType.watching, name="Japan · 地震")
-        )
+        log.info("online as %s · alerts from %s", self.user, shindo(self.config.min_scale).jp)
+        await self.change_presence(activity=discord.Activity(
+            type=discord.ActivityType.watching, name="地震情報 · JMA feed"))
 
-    async def alert_loop(self) -> None:
-        await self.wait_until_ready()
-        channel = self.get_channel(self.config.alert_channel_id)
+    async def alert_channel(self) -> discord.abc.Messageable | None:
+        cid = self.config.alert_channel_id
+        channel = self.get_channel(cid)
         if channel is None:
-            log.error("alert channel %s not found", self.config.alert_channel_id)
-            return
+            try:
+                channel = await self.fetch_channel(cid)
+            except discord.DiscordException:
+                log.error("can't reach channel %s — is the bot in that server, with "
+                          "Send Messages / Embed Links / Attach Files?", cid)
+                return None
+        return channel  # type: ignore[return-value]
 
-        async for msg in listener.stream():
+    # ------------------------------------------------------------------ relay loop
+    async def relay(self) -> None:
+        await self.wait_until_ready()
+        channel = await self.alert_channel()
+        if channel is None:
+            return
+        async for msg in listener.stream(self.config.ws_url, self.feed):
             code = msg.get("code")
             try:
                 if code == CODE_QUAKE:
-                    await self._handle_quake(channel, msg)
+                    await self.on_quake(channel, Quake.from_payload(msg))
                 elif code == CODE_TSUNAMI:
-                    await self._handle_tsunami(channel, msg)
+                    await self.on_tsunami(channel, TsunamiForecast.from_payload(msg))
                 elif code == CODE_EEW and self.config.relay_eew:
-                    await self._handle_eew(channel, msg)
-            except Exception:  # noqa: BLE001 - never let one bad message kill the loop
-                log.exception("failed to handle message code=%s", code)
+                    await self.on_eew(channel, EarlyWarning.from_payload(msg))
+            except Exception:
+                log.exception("failed to relay message code=%s id=%s", code, msg.get("id"))
 
-    async def _handle_quake(self, channel: discord.abc.Messageable, msg: dict) -> None:
-        quake = Quake.from_payload(msg)
-        if quake.max_scale < self.config.min_scale:
+    def should_alert(self, quake: Quake) -> bool:
+        if quake.issue_type == "Foreign":
+            return False
+        _, _, tsunami_alert = domestic_tsunami(quake.tsunami)
+        return quake.max_scale >= self.config.min_scale or tsunami_alert
+
+    async def on_quake(self, channel: discord.abc.Messageable, quake: Quake) -> None:
+        key = quake.event_key
+        if key not in self._posted and not self.should_alert(quake):
             return
-        embed = quake_embed(quake)
-        png = mapgen.render_quake(quake)
+        embed = embeds.quake_embed(quake)
+        png = await mapgen.render_quake_async(quake)
+        files = []
         if png:
-            file = discord.File(_bytes_io(png), filename="epicenter.png")
-            embed.set_image(url="attachment://epicenter.png")
-            await channel.send(embed=embed, file=file)
-        else:
-            await channel.send(embed=embed)
+            embed.set_image(url=f"attachment://{MAP_NAME}")
+            files = [discord.File(io.BytesIO(png), filename=MAP_NAME)]
+        await self._post_or_edit(channel, key, embed, files)
 
-    async def _handle_tsunami(self, channel: discord.abc.Messageable, msg: dict) -> None:
-        forecast = TsunamiForecast.from_payload(msg)
-        grade = forecast.highest_grade
-        if grade == "None" and not forecast.cancelled:
+    async def on_tsunami(self, channel: discord.abc.Messageable, forecast: TsunamiForecast) -> None:
+        if not forecast.cancelled and forecast.highest_grade in (None, "Unknown"):
             return
-        await channel.send(embed=tsunami_embed(forecast))
+        await channel.send(embed=embeds.tsunami_embed(forecast))
 
-    async def _handle_eew(self, channel: discord.abc.Messageable, msg: dict) -> None:
-        eq = msg.get("earthquake", {}) or {}
-        h = eq.get("hypocenter", {}) or {}
-        embed = discord.Embed(
-            title="⚡ Earthquake Early Warning · 緊急地震速報",
-            description=f"**{h.get('name', 'Unknown region')}** — strong shaking may be imminent.",
-            colour=0xF97316,
-        )
-        if h.get("magnitude") not in (None, "", "-1"):
-            embed.add_field(name="Estimated magnitude", value=f"M {h['magnitude']}")
-        embed.set_footer(text="Source: P2PQuake / JMA · take cover if you feel shaking")
-        await channel.send(embed=embed)
+    async def on_eew(self, channel: discord.abc.Messageable, warning: EarlyWarning) -> None:
+        if warning.test and self.config.ws_url != SANDBOX_WS:
+            log.info("ignoring EEW test message %s", warning.event_id)
+            return
+        if warning.cancelled and warning.event_key not in self._posted:
+            return  # nothing of ours to withdraw
+        await self._post_or_edit(channel, warning.event_key, embeds.eew_embed(warning), [])
 
+    async def _post_or_edit(self, channel: discord.abc.Messageable, key: str,
+                            embed: discord.Embed, files: list[discord.File]) -> None:
+        previous = self._posted.get(key)
+        if previous is not None:
+            try:
+                await previous.edit(embed=embed, attachments=files)
+                self._posted.move_to_end(key)
+                return
+            except discord.NotFound:
+                pass  # someone deleted it; post a fresh one
+        message = await channel.send(embed=embed, files=files)
+        self._posted[key] = message
+        while len(self._posted) > 64:
+            self._posted.popitem(last=False)
 
-# --------------------------------------------------------------------------- #
-# Embeds
-# --------------------------------------------------------------------------- #
-def quake_embed(q: Quake) -> discord.Embed:
-    label, jp, _hex, colour = shindo(q.max_scale)
-    tsu_text, tsu_alert = tsunami(q.tsunami)
-    embed = discord.Embed(
-        title=f"🌊 Earthquake · {q.place}",
-        description=f"Maximum intensity **{jp}** (shindo {label})",
-        colour=colour,
-    )
-    embed.add_field(name="Magnitude", value=f"M {q.magnitude if q.magnitude is not None else '–'}")
-    embed.add_field(name="Depth", value=q.depth)
-    embed.add_field(name="Time (JST)", value=q.time or "unknown")
-    if tsu_alert:
-        embed.add_field(name="⚠️ Tsunami", value=tsu_text, inline=False)
-    embed.set_footer(text="Source: P2P地震情報 (P2PQuake) · JMA")
-    return embed
-
-
-def tsunami_embed(f: TsunamiForecast) -> discord.Embed:
-    grade = f.highest_grade
-    text, _ = tsunami(grade)
-    if f.cancelled:
-        return discord.Embed(
-            title="✅ Tsunami advisory lifted",
-            description="Previously issued tsunami forecasts have been cancelled.",
-            colour=0x22C55E,
-        )
-    embed = discord.Embed(title="🌊 Tsunami forecast", description=text, colour=0xA855F7)
-    named = [a.get("name", "?") for a in f.areas][:12]
-    if named:
-        embed.add_field(name="Affected areas", value="、".join(named), inline=False)
-    embed.set_footer(text="Source: P2P地震情報 (P2PQuake) · JMA")
-    return embed
+    # ------------------------------------------------------------------ queries
+    async def latest_quake(self, min_scale: int = 10) -> Quake | None:
+        assert self._http is not None
+        params = {"codes": str(CODE_QUAKE), "limit": "60"}
+        async with self._http.get(HISTORY_URL, params=params) as resp:
+            resp.raise_for_status()
+            data = await resp.json()
+        reports = [Quake.from_payload(item) for item in data]
+        # newest report per event, skipping overseas quakes and bare intensity flashes
+        for q in reports:
+            if q.issue_type == "Foreign" or q.max_scale < min_scale:
+                continue
+            if q.has_location:
+                return q
+        return next((q for q in reports if q.max_scale >= min_scale), None)
 
 
-# --------------------------------------------------------------------------- #
-# Slash commands
-# --------------------------------------------------------------------------- #
-def register_commands(bot: "Tremor") -> None:
-    @bot.tree.command(name="ultimo", description="Show the most recent earthquake in Japan")
-    async def ultimo(interaction: discord.Interaction) -> None:
+# ---------------------------------------------------------------------- commands
+LEVELS = [app_commands.Choice(name=f"{s.jp} · {s.en}", value=s.code) for s in SCALE.values()]
+
+
+def register_commands(bot: Tremor) -> None:
+    @bot.tree.command(name="latest", description="The most recent earthquake in Japan, with a map")
+    @app_commands.describe(min_shindo="Only consider earthquakes at least this strong")
+    @app_commands.choices(min_shindo=LEVELS)
+    async def latest(interaction: discord.Interaction,
+                     min_shindo: app_commands.Choice[int] | None = None) -> None:
         await interaction.response.defer(thinking=True)
-        quake = await bot.fetch_latest_quake()
-        if quake is None:
-            await interaction.followup.send("No recent earthquake data available.")
+        floor = min_shindo.value if min_shindo else 10
+        try:
+            quake = await bot.latest_quake(floor)
+        except (aiohttp.ClientError, TimeoutError):
+            await interaction.followup.send("The P2PQuake history API didn't answer. Try again in a minute.")
             return
-        embed = quake_embed(quake)
-        png = mapgen.render_quake(quake)
+        if quake is None:
+            await interaction.followup.send("No earthquake at that level in the recent history.")
+            return
+        embed = embeds.quake_embed(quake)
+        png = await mapgen.render_quake_async(quake)
         if png:
-            file = discord.File(_bytes_io(png), filename="epicenter.png")
-            embed.set_image(url="attachment://epicenter.png")
-            await interaction.followup.send(embed=embed, file=file)
+            embed.set_image(url=f"attachment://{MAP_NAME}")
+            await interaction.followup.send(embed=embed, file=discord.File(io.BytesIO(png), MAP_NAME))
         else:
             await interaction.followup.send(embed=embed)
 
-    @bot.tree.command(name="mapa", description="Open the live interactive seismic map")
-    async def mapa(interaction: discord.Interaction) -> None:
-        embed = discord.Embed(
-            title="🗺️ Tremor live map",
-            description=f"Interactive real-time dashboard for Japan:\n{DASHBOARD_URL}",
-            colour=0x6EE7FF,
-        )
-        await interaction.response.send_message(embed=embed)
+    @bot.tree.command(name="map", description="Open the live seismic dashboard")
+    async def map_(interaction: discord.Interaction) -> None:
+        url = bot.config.dashboard_url
+        if not url:
+            await interaction.response.send_message(
+                "No dashboard configured. Host `web/index.html` and set `DASHBOARD_URL` in `.env`.",
+                ephemeral=True)
+            return
+        await interaction.response.send_message(f"**Tremor live map** — {url}")
 
-    @bot.tree.command(name="status", description="Show what Tremor is currently watching")
+    @bot.tree.command(name="status", description="Feed health and the alert settings in use")
     async def status(interaction: discord.Interaction) -> None:
-        _, jp, _hex, _c = shindo(bot.config.min_scale)
-        embed = discord.Embed(title="🐟 Tremor status", colour=0x6EE7FF)
-        embed.add_field(name="Alert threshold", value=f"{jp} and above")
-        embed.add_field(name="EEW relay", value="on" if bot.config.relay_eew else "off")
-        embed.add_field(name="Feed", value="P2PQuake WebSocket")
+        last = bot.feed.last_message_at
+        ago = None
+        if last:
+            secs = int((discord.utils.utcnow() - last).total_seconds())
+            ago = (f"{secs} s ago" if secs < 120 else
+                   f"{secs // 60} min ago" if secs < 7200 else f"{secs // 3600} h ago")
+        embed = embeds.status_embed(
+            threshold=bot.config.min_scale,
+            eew=bot.config.relay_eew,
+            connected=bot.feed.connected,
+            last_message=ago,
+            dashboard_url=bot.config.dashboard_url,
+            sandbox=bot.config.ws_url == SANDBOX_WS,
+        )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
-# --------------------------------------------------------------------------- #
-def _bytes_io(data: bytes):
-    import io
-
-    return io.BytesIO(data)
-
-
 def run(config: Config) -> None:
-    bot = Tremor(config)
-    bot.run(config.token, log_handler=None)
+    Tremor(config).run(config.token, log_handler=None)
