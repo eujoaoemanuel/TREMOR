@@ -83,7 +83,10 @@ What makes it pleasant to live with:
   P2PQuake's **test** warnings are dropped.
 - **Your threshold, written the JMA way.** `MIN_SCALE=5-` means 震度5弱 and up.
   Tsunami advisories always get through.
-- **Place names in both languages**: `Noto region, Ishikawa（石川県能登地方）`.
+- **Portuguese or English** (`ALERT_LANG`), place names translated with the
+  original kept: `Região de Noto, Ishikawa（石川県能登地方）`.
+- **"What this feels like"** under the intensity, and **how long after the
+  earthquake** the report arrived.
 
 ## Install
 
@@ -130,6 +133,7 @@ All in `.env` (see [`.env.example`](.env.example)):
 | `DISCORD_TOKEN` | — | Bot token. Required. |
 | `ALERT_CHANNEL_ID` | — | Channel for alerts. Required. |
 | `MIN_SCALE` | `3` | Lowest intensity that alerts: `1 2 3 4 5- 5+ 6- 6+ 7` (`5弱`, `6強`… and JMA codes like `45` also work). |
+| `ALERT_LANG` | `en` | Language of the alerts: `en` or `pt`. |
 | `RELAY_EEW` | `true` | Post earthquake early warnings. |
 | `DASHBOARD_URL` | empty | Where your hosted `web/index.html` lives; `/map` links to it. |
 | `TREMOR_SANDBOX` | `false` | Use P2PQuake's sandbox feed to rehearse with fake events. |
@@ -183,7 +187,7 @@ src/tremor/
   models.py      the API's sentinels (-200, -1, 0) turned into honest values
   embeds.py      the bulletin layout
   mapgen.py      epicentre map from the bundled coastline
-  places.py      Japanese place names → English
+  places.py      Japanese place names → English / Portuguese
   constants.py   JMA intensity scale and colours, tsunami grades
   config.py      .env parsing with readable errors
   assets/        coastline (Natural Earth) and IBM Plex Mono for map labels
