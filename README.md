@@ -1,53 +1,80 @@
 <p align="center"><img src="docs/banner.png" alt="TREMOR — Tsunami & Real-time Earthquake Monitoring, Observation & Relay" width="900"></p>
 
-Tremor watches Japan's earthquake feed and relays it the way a monitoring
-console would: in a Discord channel the moment JMA publishes, and on a live
-web page built like a seismic operations screen.
+Tremor relays Japan's earthquake information to people who don't read
+Japanese — in **Portuguese, English and 日本語** — through a Discord bot and a
+web page. It was written with the Brazilian community in Japan in mind (about
+212 thousand people), but it works the same for anyone.
 
 The data is JMA's, relayed by [P2P地震情報 (P2PQuake)][p2pquake]. Tremor is a
 community project, **not an official warning service** — for decisions that
 matter, follow the [Japan Meteorological Agency][jma] and local authorities.
 
+> **How fast is it?** Tremor is as fast as the reports it relays. JMA's
+> intensity flash usually appears 1–2 minutes after the shaking; the detailed
+> report a few minutes later. Every alert says how long after the earthquake it
+> was received. For seconds-ahead warnings, keep your phone's official
+> 緊急地震速報 alerts on — Tremor doesn't replace them.
+
 ---
 
-## The dashboard
+## The page: two views of the same data
 
-<p align="center"><img src="docs/dashboard-dark.png" alt="Tremor dashboard, dark theme" width="100%"></p>
+### Monitor — for everyone
 
-One HTML file, no build step. What's on the screen:
+<p align="center"><img src="docs/dashboard-public.png" alt="Monitor view, dark theme, in Portuguese" width="100%"></p>
 
-- **The map is drawn, not tiled.** The coastline ships inside the page (Natural
-  Earth 1:10m), so it loads instantly, works offline and never shows a
-  half-loaded grid. Each earthquake is a circle in its **JMA intensity colour**
-  — the same palette JMA prints on its own maps — sized by magnitude.
-- **The selected event** gets JMA's red **×**, a crosshair, range rings at 50,
-  100 and 200 km and a readout with coordinates, depth, magnitude and origin
-  time. The newest one sends out sonar rings — faster when it was strong.
-- **The side panel** shows the latest felt earthquake in plain words — including
-  **what that intensity feels like** — your prefecture's observed shaking, and
-  everything felt in the last 24 hours. JMA sends up to three reports per event
-  (intensity flash → epicentre → detailed intensities); the page merges them
-  instead of listing the same shake three times.
-- **The intensity ladder** (bottom left) filters the map and the list to "from
-  this level up".
-- **Tsunami status** comes from the actual tsunami forecasts (code 552), not
-  guessed from earthquake reports.
-- **Português / English / 日本語**, **dark and light** themes, JST and UTC
-  clocks. Language and theme are remembered.
-- **Every panel explains itself.** The small (?) next to each title says what
-  it shows — shindo vs. magnitude, what a tsunami advisory means, how late the
-  reports are — and the ? in the header opens a guide to the intensity scale.
+- **The latest felt earthquake, in plain words.** Its shindo in JMA's own
+  colour, where it was, how long ago, and **what that level feels like**
+  ("É difícil ficar em pé…") — the number alone means little to most people.
+- **A map built like an operations screen**: the selected event gets JMA's red
+  **×**, a crosshair, range rings and a readout of coordinates, depth and
+  magnitude; the newest one sends out sonar rings, faster when it was strong.
+- **Every panel explains itself**: a (?) next to each title, and a guide to the
+  intensity scale behind the ? in the header.
+- **"Where are you?"** Pick your prefecture once (remembered on that device)
+  and the page tells you what was observed there, for this and every recent
+  earthquake.
+- **Tsunami status** across the top, from the actual tsunami forecasts
+  (code 552), not guessed from earthquake reports.
+- **What to do if the ground shakes**, short and general, pointing to the
+  official instructions.
+
+### Analyst — for people who read catalogues
+
+<p align="center"><img src="docs/dashboard-analyst.png" alt="Analyst view" width="100%"></p>
+
+- **Catalogue** of the last 24 h, 7 or 30 days: sortable, filterable by region
+  or intensity, with each event's **report chain** (intensity flash → epicentre
+  → detailed intensities, and how long after origin each arrived) and observed
+  intensity by prefecture. JMA's several reports per earthquake are merged into
+  one row.
+- **Charts** drawn on a plain canvas, following the theme:
+  magnitude × time, cumulative count, **Gutenberg–Richter** with an Aki
+  maximum-likelihood b-value above the completeness magnitude, **depth
+  sections** (W–E and S–N, where the subducting plates show up) and a
+  **3D hypocentre view** you can rotate, zoom and exaggerate in depth.
+- **Export** what you're looking at as **CSV** or **GeoJSON** (with depth as
+  the third coordinate), ready for QGIS or a notebook.
+- The b-value comes with its caveat printed under the chart: the feed only
+  carries *felt* earthquakes, so the catalogue is incomplete at small magnitudes.
 
 <p align="center">
-  <img src="docs/dashboard-light.png" alt="Light theme in Portuguese" width="68%">
-  <img src="docs/dashboard-mobile.png" alt="On a phone" width="22%">
+  <img src="docs/dashboard-3d-ja.png" alt="3D hypocentres, light theme, Japanese" width="68%">
+  <img src="docs/dashboard-mobile.png" alt="Monitor view on a phone" width="22%">
 </p>
+
+Both views share the same map: the coastline is **bundled in the page**
+(Natural Earth 1:10m), so it loads instantly and never shows a half-loaded tile
+grid. Earthquakes are circles in their **JMA intensity colour**, sized by
+magnitude; the selected one gets JMA's red **×** and rings at 50/100/200 km.
+Dark and light themes, PT/EN/日本語, JST and UTC clocks, chosen from your
+browser and remembered.
 
 <sub>Screenshots are the real page, rendered with a replayed set of events so
 they don't depend on what happened today.</sub>
 
-If the feed can't be reached the page says so in the header and shows a
-labelled sample, so it never sits on a blank screen.
+If the feed can't be reached the header says so and the page shows a labelled
+sample, so it never sits on a blank screen.
 
 ## The Discord alerts
 
@@ -193,7 +220,7 @@ src/tremor/
   assets/        coastline (Natural Earth) and IBM Plex Mono for map labels
 web/index.html   the dashboard
 tests/           pytest suite with real-shaped P2PQuake payloads
-tools/           sync_coast.py — copies the coastline into the dashboard
+tools/           sync_dashboard.py — copies coastline and place names into the page
 ```
 
 ## Development
@@ -207,8 +234,8 @@ The tests cover the API's odd corners (unknown coordinates are `-200`, depth
 `0` means "very shallow", not "unknown"), the merge of an event's reports into
 one message, test early warnings being dropped, the map rendering offline, and
 that the dashboard and the bot still agree on colours, place names and
-coastline. After editing `src/tremor/assets/coast.json`, run
-`python tools/sync_coast.py`.
+coastline, place names and the "feels like" texts. After editing `places.py`,
+`constants.py` or `assets/coast.json`, run `python tools/sync_dashboard.py`.
 
 ## Data and credits
 
@@ -222,9 +249,11 @@ coastline. After editing `src/tremor/assets/coast.json`, run
 
 ## Not yet
 
-- Per-server settings (threshold and channel by slash command).
+- Per-server settings (threshold, channel and language by slash command).
+- Slash-command replies in Portuguese (alerts already are).
 - Subscriptions by region ("only Kansai").
 - Tsunami forecast areas drawn on the dashboard map.
+- JMA's own XML feed as a second source, to cross-check P2PQuake.
 
 ## License
 
