@@ -21,7 +21,8 @@ def _js_table(html: str, name: str) -> dict[str, str]:
 
 def test_dashboard_tables_match_python():
     html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
-    for name in ("PREF", "REGION", "SUBREGION", "DIRECTION", "MODIFIER"):
+    for name in ("PREF", "DIRECTION", "DIRECTION_PT", "MODIFIER", "MODIFIER_PT", "SUBREGION", "SUBREGION_PT",
+                 "REGION", "REGION_PT", "PT_DIRECTION_SUB"):
         assert _js_table(html, name) == getattr(places, name), f"{name} drifted between bot and dashboard"
 
 
