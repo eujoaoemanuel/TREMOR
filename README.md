@@ -9,6 +9,14 @@ The data is JMA's, relayed by [P2P地震情報 (P2PQuake)][p2pquake]. Tremor is 
 community project, **not an official warning service** — for decisions that
 matter, follow the [Japan Meteorological Agency][jma] and local authorities.
 
+**Three ways to use it — only one needs Discord:**
+
+| | |
+|---|---|
+| **In the browser** | open **[eujoaoemanuel.github.io/TREMOR](https://eujoaoemanuel.github.io/TREMOR/)** — nothing to install |
+| **On your computer** | double-click `run-web.bat` (or `./run-web.sh`): the same page at `http://127.0.0.1:8780`, no token, no account |
+| **In a Discord server** | the bot posts each felt earthquake as it's reported — see [The Discord alerts](#the-discord-alerts) |
+
 > **How fast is it?** Tremor is as fast as the reports it relays. JMA's
 > intensity flash usually appears 1–2 minutes after the shaking; the detailed
 > report a few minutes later. Every alert says how long after the earthquake it
@@ -176,10 +184,36 @@ a shindo level…"* — instead of printing a stack trace.
 | `/map` | Link to your dashboard. |
 | `/status` | Is the feed connected, when did data last arrive, which threshold is in use. |
 
-## Hosting the dashboard
+## The page without Discord
 
-`web/index.html` is self-contained: put it on GitHub Pages, Cloudflare Pages or
-Netlify, or just open it from disk. Then set `DASHBOARD_URL` so `/map` points to it.
+The dashboard doesn't depend on the bot: it's one HTML file that reads
+P2PQuake's history API itself. Three ways to open it:
+
+**Online.** [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes
+`web/` to GitHub Pages on every push that touches it (one-time setup:
+*Settings → Pages → Source: GitHub Actions*). Cloudflare Pages or Netlify work
+the same way: it's a static file.
+
+**On your computer, with `tremor web`.** `run-web.bat` / `./run-web.sh` (or
+`PYTHONPATH=src python -m tremor web`) serves the page at
+`http://127.0.0.1:8780` and opens the browser. It uses the bot's `.venv` but
+none of its settings — no token, no `.env`. The page then talks to a small
+relay in [`web.py`](src/tremor/web.py) instead of calling P2PQuake directly:
+
+- **one cache for every tab** — answers are kept for 10 s, so several open tabs
+  refreshing cost P2PQuake one request;
+- **only what the page needs goes out** — `codes`, `limit` and `offset` are
+  whitelisted and clamped, so it can't be used as an open proxy;
+- **nothing is exposed** — it listens on `127.0.0.1` only and refuses requests
+  whose `Host` isn't `127.0.0.1`/`localhost`.
+
+Options: `--port 9000`, `--no-browser`.
+
+**As a file.** Opening `web/index.html` from disk also works; it calls
+P2PQuake directly, like the hosted version.
+
+If you run the bot too, set `DASHBOARD_URL` so `/map` points to whichever copy
+you use.
 
 ## Keeping it running
 
@@ -203,12 +237,14 @@ flowchart LR
   L --> B[bot.py<br>threshold · one message per event]
   B --> E[embeds.py] --> D[(Discord)]
   B --> M[mapgen.py<br>bundled coastline] --> D
-  P2P -- history API --> W[web/index.html]
+  P2P -- history API --> W[web/index.html<br>GitHub Pages · file]
+  P2P -- history API --> R[web.py<br>tremor web · cache · 127.0.0.1] --> W2[web/index.html<br>on your computer]
 ```
 
 ```
 src/tremor/
-  __main__.py    entry point (python -m tremor)
+  __main__.py    entry point (python -m tremor = bot, python -m tremor web = page)
+  web.py         local server for the page + cached relay to P2PQuake
   bot.py         relay loop, post-then-edit, slash commands
   listener.py    WebSocket client with backoff and de-duplication
   models.py      the API's sentinels (-200, -1, 0) turned into honest values
@@ -219,6 +255,8 @@ src/tremor/
   config.py      .env parsing with readable errors
   assets/        coastline (Natural Earth) and IBM Plex Mono for map labels
 web/index.html   the dashboard
+run-web.*        open the dashboard on this computer (no Discord)
+.github/         pages.yml — publishes web/ to GitHub Pages
 tests/           pytest suite with real-shaped P2PQuake payloads
 tools/           sync_dashboard.py — copies coastline and place names into the page
 ```
